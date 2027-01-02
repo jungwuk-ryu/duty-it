@@ -79,8 +79,8 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
       onApply: _picksYears ? () => _apply({..._others, ..._careers}) : null,
       children: [
         for (final (career, note) in const [
-          (JobCareerFilter.graduate, '졸업을 앞두고 있어요'),
-          (JobCareerFilter.entry, '면허가 있고 경력은 없어요'),
+          (JobCareerFilter.graduate, '졸업을 앞둔 상태'),
+          (JobCareerFilter.entry, '면허 있음 · 경력 없음'),
         ])
           ConditionOption(
             title: career.displayName,
@@ -90,7 +90,7 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
           ),
         ConditionOption(
           title: '경력 간호사',
-          note: '경력을 찾는 공고만 볼게요',
+          note: '경력을 찾는 공고만',
           isSelected: _picksYears,
           onTap: () => setState(() {
             _picksYears = true;
@@ -126,7 +126,7 @@ class _JobWhoSheetState extends State<JobWhoSheet> {
         ),
         ConditionOption(
           title: '모두 보기',
-          note: '경력을 가리지 않고 볼게요',
+          note: '경력 상관없이 모두',
           isSelected: !_picksYears && _others.isEmpty,
           onTap: () => _apply(const {}),
         ),
@@ -187,7 +187,7 @@ class _JobWhereSheetState extends State<JobWhereSheet> {
       if (widget.offersNearby)
         ConditionOption(
           title: '내 주변',
-          note: '현재 위치에서 가까운 공고를 모아 볼게요',
+          note: '현재 위치에서 가까운 공고',
           icon: Icons.near_me_rounded,
           isSelected: false,
           onTap: () => Navigator.of(context).pop(const JobNearbyPlace()),
@@ -235,7 +235,7 @@ class _JobWhatSheetState extends State<JobWhatSheet> {
     children: [
       ConditionOption(
         title: '전체',
-        note: '기관 유형을 가리지 않고 볼게요',
+        note: '기관 유형 상관없이 모두',
         isExclusive: false,
         isSelected: _types.isEmpty,
         onTap: () => setState(_types.clear),

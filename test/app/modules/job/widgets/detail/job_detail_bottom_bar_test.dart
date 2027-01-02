@@ -49,7 +49,7 @@ void main() {
   testWidgets('a posting without a link has nowhere to lead', (tester) async {
     var opened = 0;
     await pump(tester, const JobPosting(id: 1), onOpenPosting: () => opened++);
-    await tester.tap(find.text('공고 링크가 없어요'));
+    await tester.tap(find.text('공고 링크 없음'));
     expect(opened, 0);
 
     await pump(tester, job, onOpenPosting: () => opened++);

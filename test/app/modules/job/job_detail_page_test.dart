@@ -232,7 +232,7 @@ void main() {
 
     for (final (label, answer) in [
       ('근무', '근무, 3교대, 주 5일 · 주 40시간'),
-      ('경력', '경력, 경력무관, 신입도 지원할 수 있어요'),
+      ('경력', '경력, 경력무관, 신입 지원 가능'),
       ('고용 형태', '고용 형태, 정규직'),
       ('근무지', '근무지, 경기 여주시'),
     ]) {
@@ -255,7 +255,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester, _ward.copyWith(distanceKm: 1.24));
 
-    expect(findText('내 위치에서 1.2km'), findsOneWidget);
+    expect(findText('내 위치에서 1.2km'), findsNWidgets(2));
     expect(
       tester.getSemantics(tile('근무지')).label,
       '근무지, 경기 여주시, 내 위치에서 1점2킬로미터',
@@ -265,8 +265,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(findText('내 위치에서 1.2km 거리예요'), findsOneWidget);
-    expect(find.bySemanticsLabel('위치, 내 위치에서 1점2킬로미터 거리예요'), findsOneWidget);
+    expect(find.bySemanticsLabel('위치, 내 위치에서 1점2킬로미터'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -333,7 +332,7 @@ void main() {
 
     expect(find.text('원문에서 확인'), findsNWidgets(5));
     expect(find.text('공고에 없음'), findsNothing);
-    expect(find.text('여기에는 없는 내용이에요'), findsOneWidget);
+    expect(find.text('여기에는 없는 내용'), findsOneWidget);
     expect(find.text('지원하기 전에 공고 원문을 확인해 보세요.'), findsOneWidget);
     expect(find.text('마감일'), findsOneWidget);
   });
@@ -380,8 +379,8 @@ void main() {
     expect(findText('근무 시간은 확인이 필요해요'), findsOneWidget);
     expect(findText('경력 조건은 확인이 필요해요'), findsOneWidget);
     expect(findTextContaining('경력이 없어도'), findsNothing);
-    expect(findText('신입도 지원할 수 있어요'), findsNothing);
-    expect(find.text('공고 안에서 서로 달라요'), findsOneWidget);
+    expect(findText('신입 지원 가능'), findsNothing);
+    expect(find.text('공고 안에서 서로 다름'), findsOneWidget);
     for (final item in ['급여', '근무 시간', '경력 조건', '고용 형태', '마감일']) {
       expect(
         find.descendant(
@@ -403,7 +402,7 @@ void main() {
       _ward.copyWith(employmentName: '', jobCont: '급여 : 월 300만원 이상'),
     );
 
-    expect(find.text('확인이 필요한 내용이에요'), findsOneWidget);
+    expect(find.text('확인이 필요한 내용'), findsOneWidget);
     expect(find.text('고용 형태'), findsNWidgets(2));
     expect(find.text('급여 (공고 안에서 서로 달라요)'), findsOneWidget);
   });
@@ -418,7 +417,7 @@ void main() {
 
   testWidgets('a deadline that may come sooner says so', (tester) async {
     await open(tester, _ward.copyWith(jobCont: '접수기간 : 채용시까지'));
-    expect(findText('채용되면 더 일찍 마감될 수 있어요'), findsOneWidget);
+    expect(findText('채용 시 조기 마감 가능'), findsOneWidget);
   });
 
   testWidgets('an old posting still up is not presented as open', (
@@ -447,7 +446,7 @@ void main() {
       find.descendant(of: tile('근무지'), matching: findText('서울 외 2곳')),
       findsOneWidget,
     );
-    expect(findText('근무 지역이 여러 곳이에요'), findsOneWidget);
+    expect(findText('근무 지역 여러 곳'), findsOneWidget);
     for (final region in ['서울', '부산', '경기']) {
       expect(findText(region), findsOneWidget);
     }
@@ -461,7 +460,7 @@ void main() {
     expect(find.byType(SkeletonBox), findsWidgets);
     expect(find.text('공고에 없음'), findsNothing);
     expect(findTextContaining('공고에 없는 내용'), findsNothing);
-    expect(find.text('공고를 불러오고 있어요'), findsOneWidget);
+    expect(find.text('불러오는 중'), findsOneWidget);
   });
 
   testWidgets('the list\'s copy waits for what it lacks', (tester) async {
@@ -473,7 +472,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('공고에 없음'), findsNothing);
-    expect(find.text('공고에 없는 내용이에요'), findsNothing);
+    expect(find.text('공고에 없는 내용'), findsNothing);
   });
 
   testWidgets('a posting that did not come can be asked for again', (
@@ -536,11 +535,11 @@ void main() {
   testWidgets('a closed posting does not invite anyone', (tester) async {
     await open(tester, _ward.copyWith(receiptCloseDt: '20261219'));
 
-    expect(findText('마감됐어요  12월 19일(토)까지 · 5명 모집'), findsOneWidget);
+    expect(findText('마감  12월 19일(토)까지 · 5명 모집'), findsOneWidget);
     expect(find.text('공고 원문 보기'), findsOneWidget);
     expect(findTextContaining('바로 지원할 수 있어요'), findsNothing);
-    expect(findText('모집이 끝난 공고예요'), findsOneWidget);
-    expect(find.text('공고에 없는 내용이에요'), findsNothing);
+    expect(findText('모집이 끝난 공고'), findsOneWidget);
+    expect(find.text('공고에 없는 내용'), findsNothing);
   });
 
   testWidgets('the app bar takes the title over from the page', (tester) async {

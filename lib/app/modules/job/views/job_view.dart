@@ -187,9 +187,7 @@ class _Nothing extends StatelessWidget {
     if (controller.selectedTab == JobTab.bookmark &&
         !isSearch &&
         !controller.hasFilterChanges) {
-      return const NoBookmarkedItemIndicator(
-        text: '북마크된 채용공고가 없습니다.\n채용 리스트에서 북마크를 추가해보세요.',
-      );
+      return const NoBookmarkedItemIndicator(text: '북마크한 채용공고 없음');
     }
     // Nothing near enough says how to reach further.
     if (controller.showsNearby) {
@@ -199,8 +197,8 @@ class _Nothing extends StatelessWidget {
     if (filter.shifts.isNotEmpty) {
       return EmptyStateMessage(
         icon: Icons.schedule_rounded,
-        title: '고른 근무만 하는 공고가 없어요',
-        message: '근무 시간을 알 수 없는 공고는 빠져 있어요.',
+        title: '고른 근무만 하는 공고 없음',
+        message: '근무 시간을 알 수 없는 공고는 제외',
         actionLabel: '모든 근무 보기',
         onAction: () =>
             controller.applyFilter(filter.copyWith(shifts: const {})),
@@ -209,10 +207,10 @@ class _Nothing extends StatelessWidget {
     if (isSearch) {
       return EmptyStateMessage(
         icon: Icons.search_off_rounded,
-        title: '찾는 공고가 없어요',
+        title: '찾는 공고 없음',
         message: controller.hasFilterChanges
-            ? '지금 조건 안에서만 찾았어요.'
-            : '병원 이름이나 부서를 짧게 적어 보세요.',
+            ? '지금 조건 안에서만 찾은 결과'
+            : '더 짧게 검색해 보세요.',
         actionLabel: controller.hasFilterChanges ? '전체 공고에서 찾기' : null,
         onAction: controller.showEverything,
       );
@@ -220,8 +218,8 @@ class _Nothing extends StatelessWidget {
     if (!controller.hasFilterChanges) return const NoSearchItemIndicator();
     return EmptyStateMessage(
       icon: Icons.search_off_rounded,
-      title: '조건에 맞는 공고가 없어요',
-      message: '지역이나 기관을 넓히면 더 볼 수 있어요.',
+      title: '조건에 맞는 공고 없음',
+      message: '지역이나 기관을 넓혀 보세요.',
       actionLabel: '전체 공고 보기',
       onAction: controller.showEverything,
     );

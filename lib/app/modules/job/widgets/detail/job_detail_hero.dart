@@ -132,11 +132,11 @@ class _Deadline extends StatelessWidget {
             '(${AppUtils.weekDay2Text(deadline.weekday)})',
           ].join();
     if (job.isClosed) {
-      return ('마감됐어요', date == null ? null : '$date까지');
+      return ('마감', date == null ? null : '$date까지');
     }
     return switch (job.closing) {
-      JobCloseType.onHire => ('채용되면 바로 마감돼요', null),
-      JobCloseType.ongoing => ('상시 채용이에요', null),
+      JobCloseType.onHire => ('채용 시 마감', null),
+      JobCloseType.ongoing => ('상시 채용', null),
       _ when left == null => (null, null),
       _ => (
         switch (left) {

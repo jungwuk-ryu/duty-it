@@ -19,8 +19,8 @@ class JobFilterEmploymentSection extends GetView<JobFilterViewController> {
       note: types.length > 1
           ? null
           : switch (types.firstOrNull) {
-              JobEmploymentType.fullTime => '계약 기간을 정하지 않는 자리예요',
-              JobEmploymentType.contract => '계약 기간이 정해진 자리예요',
+              JobEmploymentType.fullTime => '계약 기간 없는 자리',
+              JobEmploymentType.contract => '계약 기간 있는 자리',
               _ => null,
             },
       child: AppSegmentedControl<JobEmploymentType?>(

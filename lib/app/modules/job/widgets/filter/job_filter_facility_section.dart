@@ -16,8 +16,8 @@ class JobFilterFacilitySection extends GetView<JobFilterViewController> {
     return FilterSection(
       title: '기관',
       note: picked.isEmpty
-          ? '고르지 않으면 모두 볼게요'
-          : '${JobConditionWords.what(picked)} 공고를 볼게요',
+          ? '고르지 않으면 모두'
+          : '${JobConditionWords.what(picked)} 공고',
       child: ChoiceCards<FacilityType>(
         choices: [
           for (final type in FacilityType.values)

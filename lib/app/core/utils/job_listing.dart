@@ -91,7 +91,7 @@ class JobListing {
       };
     }
     if (JobClosing.mayBeOver(job) || newcomers.isPast) {
-      return ('오래된 공고일 수 있어요', ListingTone.unsure);
+      return ('오래된 공고일 수 있음', ListingTone.unsure);
     }
     return switch (job.closing) {
       JobCloseType.onHire => ('채용 시 마감', ListingTone.plain),

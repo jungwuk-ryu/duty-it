@@ -126,8 +126,8 @@ class JobDetailGlance extends StatelessWidget {
     if (career == null || brief.requirements.careerOtherwise != null) {
       return education;
     }
-    if (career.isPreferred) return '필수는 아니에요';
-    return career.kind == JobCareerKind.anyone ? '신입도 지원할 수 있어요' : education;
+    if (career.isPreferred) return '필수 아님';
+    return career.kind == JobCareerKind.anyone ? '신입 지원 가능' : education;
   }
 
   String? _placeNote(String Function(double km) name) {
@@ -250,7 +250,7 @@ class _Pay extends StatelessWidget {
       // The employer's own words tell these too.
       if (pay != null && pay.text == null) ...[
         if (pay.bonus case final bonus?) '상여금 $bonus 별도',
-        if (pay.isNegotiable) '면접 후 달라질 수 있어요',
+        if (pay.isNegotiable) '면접 후 변동 가능',
         if (pay.isBeforeTax) '세전',
       ],
     ];

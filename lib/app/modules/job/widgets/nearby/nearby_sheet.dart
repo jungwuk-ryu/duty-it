@@ -72,7 +72,7 @@ class NearbySheet extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '현재 위치에서 가까운 공고를 모아 보여드려요.',
+                '현재 위치에서 가까운 공고',
                 style: TextStyle(
                   color: colors.muted,
                   fontSize: 14,
@@ -121,10 +121,7 @@ class NearbySheet extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 14),
-              _Note(
-                icon: Icons.info_outline_rounded,
-                text: '근무지 주소가 확인된 공고만 보여요.',
-              ),
+              _Note(icon: Icons.info_outline_rounded, text: '근무지 주소가 확인된 공고만'),
               const SizedBox(height: 24),
               OutlinedButton(
                 onPressed: () {
@@ -170,9 +167,9 @@ class _PlaceCard extends StatelessWidget {
     final at = foundAt;
     if (at == null) return '';
     final minutes = DateTime.now().difference(at).inMinutes;
-    if (minutes < 1) return '방금 확인했어요';
-    if (minutes < 60) return '$minutes분 전에 확인했어요';
-    return '${minutes ~/ 60}시간 전에 확인했어요';
+    if (minutes < 1) return '방금 확인';
+    if (minutes < 60) return '$minutes분 전 확인';
+    return '${minutes ~/ 60}시간 전 확인';
   }
 
   @override
@@ -218,7 +215,7 @@ class _PlaceCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        locating ? '위치를 찾고 있어요' : _when,
+                        locating ? '위치 찾는 중' : _when,
                         style: TextStyle(
                           color: colors.muted,
                           fontSize: 13,
@@ -256,7 +253,7 @@ class _PlaceCard extends StatelessWidget {
               padding: const EdgeInsets.only(right: 6),
               child: _Note(
                 icon: Icons.blur_on_rounded,
-                text: '기기가 대략적인 위치만 알려 줘서 거리가 몇 km 어긋날 수 있어요.',
+                text: '대략적인 위치라 거리가 몇 km 다를 수 있어요.',
                 action: '정확한 위치 켜기',
                 onAction: () =>
                     Get.find<NearbyLocationService>().openAppSettings(),
