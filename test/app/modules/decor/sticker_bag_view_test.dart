@@ -122,8 +122,15 @@ void main() {
     return at.fold(0.0, (sum, each) => sum + each.dx) / at.length;
   }
 
-  /// Until nothing moves, and the picture of that is drawn. Between two of its
-  /// frames nothing says that there are more to come.
+  /// No frame is asked for, nor will be. Between two of them nothing says that
+  /// there are more to come: that takes a moment of waiting.
+  Future<void> expectNothingDrawn(WidgetTester tester) async {
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.binding.delayed(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  }
+
+  /// Until nothing moves, and the picture of that is drawn.
   Future<void> untilStill(WidgetTester tester) async {
     for (var i = 0; i < 900 && !heap(tester).isResting; i++) {
       await tester.pump(const Duration(milliseconds: 17));
@@ -168,8 +175,7 @@ void main() {
     // Held as it was, the phone has nothing to do.
     for (var i = 0; i < 20; i++) {
       sensor!.success(Float64List.fromList([.03 * (i % 2), .98]));
-      await tester.pump(const Duration(milliseconds: 33));
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      await expectNothingDrawn(tester);
     }
   });
 
@@ -182,7 +188,7 @@ void main() {
     await hold(tester, .5, .8);
     expect(middle(tester), greaterThan(before + 20));
     expect(heap(tester).isResting, isTrue);
-    expect(tester.binding.hasScheduledFrame, isFalse);
+    await expectNothingDrawn(tester);
     await hold(tester, -.5, .8);
     expect(middle(tester), lessThan(before - 20));
     // The other way up they end at the other end.
@@ -308,7 +314,7 @@ void main() {
     sensor!.success(Float64List.fromList([.9, .4]));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      await expectNothingDrawn(tester);
     }
     expect(places(tester), before);
     // The phone is held as it was all the while.
