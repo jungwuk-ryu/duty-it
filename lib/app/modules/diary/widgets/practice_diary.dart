@@ -95,7 +95,11 @@ class PracticeDiary extends StatelessWidget {
                 const DiaryDivider(),
                 DiaryVaultRow(vault),
               ],
-              if (lock != null) ...[const DiaryDivider(), DiaryLockRow(lock)],
+              // What is locked without a page here is a nurse's.
+              if (lock != null && !(isLocked && pages.isEmpty)) ...[
+                const DiaryDivider(),
+                DiaryLockRow(lock),
+              ],
             ],
           ),
         );

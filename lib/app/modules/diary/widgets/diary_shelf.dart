@@ -47,7 +47,8 @@ class DiaryShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locked = switch ((lock, sealed)) {
-      (final lock?, _) => (
+      // Without a page here there is nothing to open.
+      (final lock?, _) when pages.isNotEmpty => (
         count: pages.length,
         onOpen: () => unawaited(lock.open()),
       ),

@@ -95,6 +95,32 @@ void main() {
     expect(find.byType(SmallPage), findsNothing);
   });
 
+  for (final role in [DutyRole.student, DutyRole.nurse]) {
+    testWidgets('where no page is, none is locked for a ${role.name}', (
+      tester,
+    ) async {
+      final isNurse = role == DutyRole.nurse;
+      await open(
+        tester,
+        isNurse ? const DutyRecordsView() : const CalendarView(),
+        role: role,
+        isWritten: false,
+      );
+      // All there is was written in another month, and as a nurse.
+      duty.diary.edit(
+        (role: DiaryRole.nurse, day: dutyDate('2026-11-09')),
+        {'text': '지난달'},
+      );
+      await leaveFor(tester, const Duration(minutes: 2));
+      expect(duty.diaryLock.isLocked, isTrue);
+      expect(find.byType(LockedPages), findsNothing);
+      expect(findText('아직 쓴 날 없음'), findsOneWidget);
+      expect(find.textContaining('0장'), findsNothing);
+      // A nurse has those of the month before.
+      expect(find.text('열기'), isNurse ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('a page opens after its owner was there', (tester) async {
     await open(tester, const DutyRecordsView());
     phone.isOwner = false;
