@@ -21,20 +21,18 @@ abstract final class WardWords {
   }) {
     final mine = day.mine;
     final isOver = day.isOverAt(now);
-    String isA(String noun) =>
-        '$noun${isOver ? KoreanParticle.wasA(noun) : KoreanParticle.isA(noun)}';
-    if (mine == null) return isOver ? '이날 내 근무는 없어요' : '이날 내 근무는 아직 없어요';
-    if (mine.isOff) return '나는 ${isA('쉬는 날')}';
+    if (mine == null) return isOver ? '이날 내 근무 없음' : '이날 내 근무 아직 없음';
+    if (mine.isOff) return '나는 쉬는 날';
     return switch (day.withMe) {
       []
           when isWhole &&
               day.unknown.isEmpty &&
               mine.kind != DutyKind.education =>
-        '${mine.name}${KoreanParticle.topic(mine.name)} ${isA('나 혼자')}',
-      [] => '나는 ${isA(mine.name)}',
+        '${mine.name}${KoreanParticle.topic(mine.name)} 나 혼자',
+      [] => '나는 ${mine.name}',
       final others =>
         '${FriendWords.names([for (final it in others) it.name])}과 함께 '
-            '${isA(mine.name)}',
+            '${mine.name}',
     };
   }
 
@@ -43,11 +41,11 @@ abstract final class WardWords {
     final waiting = ward.waitingNames.length;
     final isAlone = ward.members.length == 1;
     return (
-      isAlone ? '아직 나 혼자예요' : '${ward.members.length}명이 들어왔어요',
+      isAlone ? '아직 나 혼자' : '${ward.members.length}명 참여',
       switch (waiting) {
-        0 when isAlone || ward.months.isEmpty => '같이 일하는 사람을 불러 보세요',
-        0 => '모두 모였어요',
-        _ => '$waiting명은 아직이에요',
+        0 when isAlone || ward.months.isEmpty => '같이 일하는 사람 초대하기',
+        0 => '모두 참여',
+        _ => '$waiting명 남음',
       },
     );
   }
@@ -65,8 +63,8 @@ abstract final class WardWords {
 
   /// Who may put rosters in, for somebody who may not.
   static String whoUploads(Ward ward) => switch (ward.owner?.name) {
-    final name? => '$name님이나 맡은 사람이 올리면 여기에 나와요',
-    null => '맡은 사람이 올리면 여기에 나와요',
+    final name? => '$name님이나 담당자가 올려요',
+    null => '담당자가 올려요',
   };
 
   /// Why the server said no, or [otherwise] where it is nothing about the

@@ -53,7 +53,7 @@ class GatheredFaces extends StatelessWidget {
                 ? null
                 : () => onRemove!(member),
           ),
-        if (isWaiting) const _Person(name: '기다려요', face: _NextOne()),
+        if (isWaiting) const _Person(name: '대기 중', face: _NextOne()),
       ],
     ),
   );

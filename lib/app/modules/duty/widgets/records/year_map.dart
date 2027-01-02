@@ -113,7 +113,7 @@ class _MonthRow extends StatelessWidget {
   final VoidCallback onTap;
 
   String get _spoken {
-    if (!month.isStarted) return '${month.month.month}월, 비어 있어요';
+    if (!month.isStarted) return '${month.month.month}월, 비어 있음';
     final others =
         month.workDays -
         month.countOfKind(DutyKind.day) -

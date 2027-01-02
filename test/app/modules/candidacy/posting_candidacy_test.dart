@@ -64,7 +64,7 @@ void main() {
     expect(find.text('지원 일정'), findsOneWidget);
     // No day is known of, so there is nothing to draw.
     expect(find.byType(CandidacyTrack), findsNothing);
-    expect(findTextContaining('고르면 마감부터'), findsOneWidget);
+    expect(findTextContaining('마감부터 최종'), findsOneWidget);
 
     await tester.tap(find.text('준비 중'));
     await tester.pumpAndSettle();

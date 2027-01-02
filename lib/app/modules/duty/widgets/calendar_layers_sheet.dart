@@ -56,9 +56,9 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
             icon: Icons.short_text_rounded,
             title: '일정 이름',
             subtitle: switch (_store.nameLines.value) {
-              0 => '점으로만 보여요',
-              1 => '달력을 두 손가락으로 벌려도 늘어나요',
-              _ => '달력을 두 손가락으로 모아도 줄어들어요',
+              0 => '점으로만 표시',
+              1 => '달력을 두 손가락으로 벌려도 확대',
+              _ => '달력을 두 손가락으로 모아도 축소',
             },
             segments: const [
               AppSegment(value: 0, label: '점만'),
@@ -76,7 +76,7 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
         SettingsToggleTile(
           icon: Icons.bookmark_border_rounded,
           title: '북마크만 보기',
-          subtitle: '끄면 모든 행사와 공고가 들어와요',
+          subtitle: '끄면 모든 행사와 공고 표시',
           checked: _calendar.showsBookmarksOnly,
           onToggle: () async => _calendar.toggleBookmarksOnly(),
         ),
@@ -94,7 +94,6 @@ class _CalendarLayersSheetState extends State<CalendarLayersSheet> {
     ];
     return ConditionSheet(
       title: '달력에 보일 것',
-      note: '근무는 늘 보여요',
       children: [
         SettingsCard(
           child: Obx(

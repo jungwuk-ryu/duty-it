@@ -150,7 +150,7 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
         SettingsTile(
           icon: Icons.link_rounded,
           title: '링크로 보내기',
-          subtitle: '근무를 고치면 링크에서도 바뀌어요',
+          subtitle: '고치면 링크에도 반영',
           trailing: Icon(Icons.chevron_right_rounded, color: colors.muted),
           onTap: () {
             final page = Navigator.of(context)..pop();
@@ -160,7 +160,7 @@ class _ShareRosterSheetState extends State<ShareRosterSheet> {
     ];
     return ConditionSheet(
       title: '근무표 보내기',
-      note: '보이는 그대로 담겨요',
+      note: '보이는 그대로',
       footer: Builder(
         builder: (context) {
           final send = _isBusy ? null : () => unawaited(_send(context));

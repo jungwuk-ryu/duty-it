@@ -90,7 +90,7 @@ void main() {
 
     // The papers, which are laid under the month with a tap.
     expect(tray, findsOneWidget);
-    expect(find.text('배경을 골라 보세요'), findsOneWidget);
+    expect(find.text('배경 고르기'), findsOneWidget);
     expect(find.byType(FirstRosterCard), findsNothing);
     await tester.tap(find.text('눈 오는 마을'));
     await tester.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
 
     // The items, which stand on the day.
     await press(tester, '다음');
-    expect(find.text('스티커도 붙여 보세요'), findsOneWidget);
+    expect(find.text('스티커 붙이기'), findsOneWidget);
     await tester.tap(find.byType(ItemCell).first);
     await tester.pumpAndSettle();
     expect(duty.decorBook.decor.value.items.keys, [duty.today]);
@@ -298,7 +298,7 @@ void main() {
     expect(tray, findsOneWidget);
     expect(find.byType(CalendarLine), findsNothing);
     await press(tester, '다음');
-    expect(find.text('스티커도 붙여 보세요'), findsOneWidget);
+    expect(find.text('스티커 붙이기'), findsOneWidget);
     await press(tester, '완료');
     expect(tray, findsNothing);
     expect(duty.decor.isOn.value, isFalse);

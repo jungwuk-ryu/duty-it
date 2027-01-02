@@ -263,7 +263,7 @@ void main() {
       tester,
     ) async {
       final duty = await _open(tester, role: DutyRole.waiting);
-      expect(findText('행사와 공고를 북마크하면 마감일이 여기 모여요'), findsOneWidget);
+      expect(findText('행사와 공고를 북마크하면 마감일 표시'), findsOneWidget);
       await tester.tap(find.text('다가오는 마감'));
       await tester.pumpAndSettle();
       expect(duty.tabs.opened, [MainViewController.events]);
@@ -272,7 +272,7 @@ void main() {
 
     testWidgets('a guest is led to signing in', (tester) async {
       await _open(tester, isSignedIn: false);
-      expect(findText('로그인하고 북마크하면 마감일이 여기 모여요'), findsOneWidget);
+      expect(findText('로그인하고 북마크하면 마감일 표시'), findsOneWidget);
       await tester.tap(find.text('다가오는 마감'));
       await tester.pumpAndSettle();
       expect(find.text('로그인 화면'), findsOneWidget);

@@ -92,7 +92,7 @@ class _GroupSheetState extends State<GroupSheet> {
     barrierColor: Colors.black.withValues(alpha: .32),
     builder: (dialog) => AccountDialog(
       title: '‘${group.name}’ 그룹을 지울까요?',
-      content: '친구는 그대로 남아요.',
+      content: '친구는 그대로예요.',
       actionText: '지우기',
       action: () async {
         final result = await _service.deleteGroup(group.id);
@@ -125,7 +125,7 @@ class _GroupSheetState extends State<GroupSheet> {
     final count = _picked.length;
     return ConditionSheet(
       title: group == null ? '친구 그룹 만들기' : '그룹 고치기',
-      note: '그룹은 나만 봐요',
+      note: '나만 보는 그룹',
       isBusy: _isBusy,
       canApply: isNamed && count > 0,
       applyLabel: !isNamed

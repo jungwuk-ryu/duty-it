@@ -46,7 +46,7 @@ class _DutyTimingSheetState extends State<DutyTimingSheet> {
         : null;
     return ConditionSheet(
       title: '출발 시각 맞추기',
-      note: '한 번만 정하면 근무마다 출발과 기상 시각을 알려드려요',
+      note: '근무마다 출발 · 기상 시각 계산',
       applyLabel: '이대로 쓰기',
       onApply: _save,
       children: [
@@ -64,9 +64,7 @@ class _DutyTimingSheetState extends State<DutyTimingSheet> {
             ),
             child: Text(
               AppUtils.keepWords(
-                '${type.name} 날에는 '
-                '${DutyWords.clockOf(_timing.wakeFor(shift)!)}에 일어나 '
-                '${DutyWords.clockOf(_timing.leaveFor(shift)!)}에 나서요',
+                '${type.name} 날 ${DutyWords.clockOf(_timing.wakeFor(shift)!)} 기상 · ${DutyWords.clockOf(_timing.leaveFor(shift)!)} 출발',
               ),
               style: TextStyle(
                 color: context.colors.text,

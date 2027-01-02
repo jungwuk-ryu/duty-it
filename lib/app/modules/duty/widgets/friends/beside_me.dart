@@ -201,7 +201,7 @@ class BesideMeTile extends StatelessWidget {
     return SettingsTile(
       icon: Icons.people_outline_rounded,
       title: '친구 근무 겹쳐보기',
-      subtitle: friend == null ? '내 근무 아래에 나란히 보여요' : '${friend.name}님 근무가 보여요',
+      subtitle: friend == null ? '내 근무 아래에 나란히' : '${friend.name}님 근무 표시 중',
       trailing: const SettingsChevron(),
       onTap: () => unawaited(BesideMeSheet.show(context)),
     );
@@ -238,7 +238,7 @@ class BesideMeSheet extends StatelessWidget {
         FriendRow(
           face: FriendFace(name: friend.name),
           name: friend.name,
-          note: friend.sharesWithMe.shows(SharePart.duty) ? null : '쉬는 날만 보여요',
+          note: friend.sharesWithMe.shows(SharePart.duty) ? null : '쉬는 날만 공개',
           trailing: friend.id == picked?.id ? sign : null,
           spoken: friend.id == picked?.id ? '고름' : null,
           onTap: () => pick(friend.id),
@@ -246,7 +246,7 @@ class BesideMeSheet extends StatelessWidget {
     ];
     return ConditionSheet(
       title: '누구 근무를 겹쳐 볼까요?',
-      note: '내 근무 아래에 나란히 보여요',
+      note: '내 근무 아래에 나란히',
       rowCount: rows.length,
       rowBuilder: (context, index) => rows[index],
       children: const [],

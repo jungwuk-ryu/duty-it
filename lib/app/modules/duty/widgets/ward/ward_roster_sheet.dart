@@ -45,7 +45,7 @@ class WardRosterSheet extends StatelessWidget {
     barrierColor: Colors.black.withValues(alpha: .32),
     builder: (dialog) => AccountDialog(
       title: '${month.month}월 근무표를 지울까요?',
-      content: '모두의 달력에서 이 근무표로 채운 근무가 빠져요. 직접 고친 날은 그대로 남아요.',
+      content: '모두의 달력에서 이 근무표로 채운 근무가 사라져요. 직접 고친 날은 그대로예요.',
       actionText: '지우기',
       action: () async {
         final result = await Get.find<FriendService>().ward.deleteRoster(month);
@@ -74,7 +74,7 @@ class WardRosterSheet extends StatelessWidget {
               SettingsTile(
                 icon: Icons.photo_camera_outlined,
                 title: '다시 올리기',
-                subtitle: '바뀐 근무표로 모두의 달력을 고쳐요',
+                subtitle: '모두의 달력에 반영',
                 trailing: const SettingsChevron(),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -92,7 +92,7 @@ class WardRosterSheet extends StatelessWidget {
               SettingsTile(
                 icon: Icons.delete_outline_rounded,
                 title: '지우기',
-                subtitle: '잘못 올렸을 때 모두에게서 빼요',
+                subtitle: '모두의 달력에서 제거',
                 onTap: () => unawaited(_delete(context)),
               ),
           ],

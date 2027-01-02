@@ -99,8 +99,8 @@ void main() {
       expect(space.takeTold(), ['POST /v1/friend-links {"kind":"QR"}']);
       // This phone cannot scan.
       expect(findText('QR 찍기'), findsNothing);
-      expect(findTextContaining('‘QR 찍기’로 비추면'), findsOneWidget);
-      expect(find.text('12:10까지 쓸 수 있어요'), findsOneWidget);
+      expect(findTextContaining('‘QR 찍기’로 연결'), findsOneWidget);
+      expect(find.text('12:10까지 유효'), findsOneWidget);
 
       await _tap(tester, find.text('나').last);
       expect(find.byType(MyNameSheet), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
         },
       );
       await _open(tester);
-      expect(findText('친구가 카메라로 비추면 바로 친구가 돼요'), findsOneWidget);
+      expect(findText('친구가 카메라로 비추면 바로 연결'), findsOneWidget);
       await _wait(tester);
       expect(find.byType(FriendsMade), findsNothing);
 
@@ -126,7 +126,7 @@ void main() {
       await _wait(tester);
       expect(find.text('하은님과 친구가 됐어요'), findsOneWidget);
       expect(find.byType(TwoOfUs), findsOneWidget);
-      expect(findText('12월 9일 (수)에 종일 같이 쉬어요'), findsOneWidget);
+      expect(findText('12월 9일 (수) 종일 같이 쉼'), findsOneWidget);
       expect(space.service.book.value.friends, hasLength(3));
 
       await _tap(tester, find.text('더 추가하기'));
@@ -195,7 +195,7 @@ void main() {
       final room = space.service.room.room.value!;
       expect(find.text(room.code), findsOneWidget);
       expect(find.byType(QrView), findsNothing);
-      expect(find.text('12:10까지 쓸 수 있어요'), findsOneWidget);
+      expect(find.text('12:10까지 유효'), findsOneWidget);
       // Every other way stays where it was.
       expect(findText('여럿이 한꺼번에'), findsOneWidget);
 
@@ -244,7 +244,7 @@ void main() {
       final after = space.service.room.room.value!;
       expect(after.id, isNot(before.id));
       expect(find.text(after.code), findsOneWidget);
-      expect(find.text('12:21까지 쓸 수 있어요'), findsOneWidget);
+      expect(find.text('12:21까지 유효'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -294,7 +294,7 @@ void main() {
       final (space, phone) = await scene(tester);
       final id = _gather(space, '하은');
       await phone.sees('https://www.dutyit.net/r/${space.server.tokenOf(id)}');
-      expect(find.text('하은님을 기다리고 있어요'), findsOneWidget);
+      expect(find.text('하은님 기다리는 중'), findsOneWidget);
       _complete(space, '하은', id);
       await _wait(tester, 3);
       expect(find.text('하은님과 친구가 됐어요'), findsOneWidget);
@@ -363,7 +363,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(findTextContaining('코드가 없어요'), findsNothing);
       await _tap(tester, find.text('하은님과 친구 되기'));
-      expect(find.text('하은님을 기다리고 있어요'), findsOneWidget);
+      expect(find.text('하은님 기다리는 중'), findsOneWidget);
 
       _complete(space, '하은', id);
       await _wait(tester, 3);
@@ -481,7 +481,7 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.text(room.code), findsOneWidget);
       expect(_code(tester), room.url);
-      expect(find.text('친구를 기다리고 있어요'), findsOneWidget);
+      expect(find.text('친구 기다리는 중'), findsOneWidget);
       expect(findTextContaining('방'), findsNothing);
 
       for (final name in ['문가람', '남도현', '도아라']) {
@@ -532,7 +532,7 @@ void main() {
       // The sheet has not seen them yet.
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
-      expect(findText('친구 1명이 들어와 있어요'), findsOneWidget);
+      expect(findText('친구 1명 참여'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -550,7 +550,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(QrView), findsOneWidget);
-      await _tap(tester, findText('친구 2명이 들어와 있어요'));
+      await _tap(tester, findText('친구 2명 참여'));
       expect(find.text('2명과 친구 되기'), findsOneWidget);
       await closeFriends(tester);
     });
@@ -586,7 +586,7 @@ void main() {
       await _wait(tester, 3);
       expect(find.text('10분이 지났어요'), findsOneWidget);
       await _tap(tester, find.text('새 코드 받기'));
-      expect(find.text('친구를 기다리고 있어요'), findsOneWidget);
+      expect(find.text('친구 기다리는 중'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -658,7 +658,7 @@ void main() {
     space.signIn();
     Get.back<void>();
     await tester.pumpAndSettle();
-    expect(find.text('하은님을 기다리고 있어요'), findsOneWidget);
+    expect(find.text('하은님 기다리는 중'), findsOneWidget);
     await closeFriends(tester);
   });
 
@@ -680,7 +680,7 @@ void main() {
     space.takeTold();
     await _tap(tester, inSheet('박지수'));
     expect(space.takeTold().single, startsWith('POST '));
-    expect(inSheet('수락을 기다리고 있어요'), findsOneWidget);
+    expect(inSheet('수락 대기 중'), findsOneWidget);
     await _tap(tester, inSheet('요청 취소'));
     expect(inSheet('추가'), findsNWidgets(4));
     await _tap(tester, inSheet('4명 더 보기'));

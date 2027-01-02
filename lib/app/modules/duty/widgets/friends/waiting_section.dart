@@ -103,9 +103,7 @@ class _Together extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DutyCard(
     title: '입사 동기와 먼저 모여 볼까요?',
-    note:
-        '한 명이 동기를 모으고, 나머지는 QR을 찍거나 코드를 입력해요. '
-        '누가 언제 시작하는지 서로 보여요.',
+    note: '한 명이 모으고, 나머지는 QR이나 코드로. 서로의 시작일 공개',
     child: TwoButtons(
       quiet: '코드 입력',
       onQuiet: () =>
@@ -196,14 +194,14 @@ class _Ahead extends StatelessWidget {
                 : RecordLink(
                     icon: Icons.group_outlined,
                     title: '친구 $count명',
-                    note: '서로 보이는 것을 바꾸거나 친구를 끊을 수 있어요',
+                    note: '공개 범위 · 친구 끊기',
                     onTap: () => unawaited(FriendListView.open()),
                   );
           }),
         RecordLink(
           icon: Icons.calendar_month_outlined,
           title: '첫 근무표를 받았어요',
-          note: '넣으면 이 캘린더가 근무표로 바뀌어요. 북마크는 북마크 탭에 그대로 있어요',
+          note: '캘린더가 근무표로 바뀌고, 북마크는 북마크 탭에 그대로',
           onTap: startRoster,
         ),
       ],

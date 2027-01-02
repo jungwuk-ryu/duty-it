@@ -62,7 +62,7 @@ class CalendarAgenda extends StatelessWidget {
       return const _Loading();
     } else if (!calendar.layers.any) {
       return _Notice(
-        title: '표시할 일정을 모두 껐어요',
+        title: '모든 일정 표시 꺼짐',
         action: '모두 보기',
         onPressed: calendar.showAllLayers,
       );
@@ -78,8 +78,8 @@ class CalendarAgenda extends StatelessWidget {
         data.events.isEmpty &&
         (data.jobs ?? const []).isEmpty) {
       return _Notice(
-        title: '이번 달 북마크한 일정이 없어요',
-        message: '전체 일정에서 관심 있는 행사와 공고를 찾아보세요.',
+        title: '이번 달 북마크한 일정 없음',
+        message: '전체 일정에서 찾아보세요.',
         action: '전체 일정 보기',
         onPressed: calendar.showEverything,
       );

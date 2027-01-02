@@ -6,10 +6,9 @@ abstract final class FriendInvite {
   /// What to send while the website has no page for a link. Whoever gets it puts
   /// the whole message into the app.
   static String messageFor(String token, {required String line}) =>
-      '$line\n\n'
-      '듀잇 앱의 함께 > 친구 추가 > 코드 입력에 이 메시지를 붙여 넣으면 친구가 돼요. '
-      '7일 동안 쓸 수 있어요.\n\n'
-      '초대 코드: $token';
+      '$line\n'
+      '듀잇 > 함께 > 친구 추가 > 코드 입력에 붙여 넣기\n\n'
+      '초대 코드 $token (7일)';
 
   /// Up to the dot or the bracket that ends the sentence it stands in.
   static final _address = RegExp(

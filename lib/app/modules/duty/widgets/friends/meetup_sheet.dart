@@ -188,9 +188,9 @@ class _MeetupSheetState extends State<MeetupSheet> {
       note: [
         if (mine != null) '나는 ${mine.name}',
         switch (myTime.time) {
-          final time? => '${MeetupHours.spoken(time)} 비어요',
-          _ when myTime.isKnown => '볼 시간이 없는 날이에요',
-          _ => '내 근무를 아직 몰라요',
+          final time? => '${MeetupHours.spoken(time)} 비는 시간',
+          _ when myTime.isKnown => '만날 시간 없음',
+          _ => '내 근무 미입력',
         },
       ].join(' · '),
       isBusy: _isBusy,
@@ -203,7 +203,7 @@ class _MeetupSheetState extends State<MeetupSheet> {
           : hasChanged
           ? '바꾼 대로 보내기'
           : isSettled
-          ? '친구를 더하거나 뺄 수 있어요'
+          ? '친구 추가 · 제외'
           : '약속으로 정하기',
       onApply: meetup != null && !hasChanged && isSettled
           ? null
@@ -253,31 +253,29 @@ class _MeetupSheetState extends State<MeetupSheet> {
               note: switch (guest.comes) {
                 true => '좋아요',
                 false => '어려워요',
-                null when isSettled => '약속을 알렸어요',
-                null => '답을 기다리고 있어요',
+                null when isSettled => '약속 알림 보냄',
+                null => '답 기다리는 중',
               },
               isChecked: _picked.contains(guest.friendId),
               onTap: () => _toggle(guest.friendId),
             ),
         ],
         if (meeting.whole.isNotEmpty) ...[
-          RowsHeading('종일 같이 쉬어요', count: meeting.whole.length),
+          RowsHeading('종일 같이 쉼', count: meeting.whole.length),
           for (final friend in meeting.whole) row(friend, '하루 종일'),
         ],
         if (meeting.part.isNotEmpty) ...[
-          RowsHeading('몇 시간 볼 수 있어요', count: meeting.part.length),
+          RowsHeading('몇 시간 가능', count: meeting.part.length),
           for (final (:friend, :time) in meeting.part)
             row(friend, FriendWords.free(time)),
         ],
         if (unsure.isNotEmpty) ...[
-          RowsHeading('이날 근무를 몰라요', count: unsure.length),
-          for (final friend in unsure) row(friend, '물어보면 알 수 있어요'),
+          RowsHeading('이날 근무 모름', count: unsure.length),
+          for (final friend in unsure) row(friend, '직접 물어보기'),
         ],
         if (asked.isEmpty && !meeting.hasAnybody && unsure.isEmpty)
           RecordNote(
-            !myTime.isKnown
-                ? '내 근무표를 넣으면 이날 볼 수 있는 친구를 찾아드려요'
-                : '이날 같이 시간이 나는 친구가 없어요',
+            !myTime.isKnown ? '내 근무표를 넣으면 만날 수 있는 친구 표시' : '이날 같이 비는 친구 없음',
             top: 6,
           ),
       ],
@@ -413,7 +411,7 @@ Future<void> _saveToPhone(
     noun: '약속',
     draft: EventCalendarDraft(
       title: '${FriendWords.names(names)}과 약속',
-      description: '듀잇에서 잡은 약속이에요.',
+      description: '듀잇에서 잡은 약속',
       start: isAllDay ? DateTime(day.year, day.month, day.day) : at(from),
       end: isAllDay ? DateTime(day.year, day.month, day.day + 1) : at(until),
       isAllDay: isAllDay,

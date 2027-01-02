@@ -186,7 +186,7 @@ class _FriendListViewState extends State<FriendListView> {
                 ? '친구 ${book.friends.length}명'
                 : picked.isEmpty
                 ? '여러 명 고르기'
-                : '${picked.length}명 골랐어요',
+                : '${picked.length}명 선택',
           ),
           onBack: () =>
               picked == null ? AppUtils.back() : setState(() => _picked = null),
@@ -263,15 +263,15 @@ class _FriendListViewState extends State<FriendListView> {
                         child: query.isEmpty
                             ? EmptyStateMessage(
                                 icon: Icons.group_outlined,
-                                title: '아직 친구가 없어요',
+                                title: '아직 친구 없음',
                                 message: isWaiting
-                                    ? '캘린더 아래에서 입사 동기를 한 번에 모을 수 있어요.'
-                                    : '함께 탭에서 친구를 추가할 수 있어요.',
+                                    ? '입사 동기는 캘린더 아래에서 한 번에'
+                                    : '친구 추가는 함께 탭에서',
                               )
                             : EmptyStateMessage(
                                 icon: Icons.search_off_rounded,
                                 title: '‘$query’ 친구를 못 찾았어요',
-                                message: '이름이나 초성(ㅈㅅ), 그룹 이름으로 찾을 수 있어요.',
+                                message: '이름 · 초성(ㅈㅅ) · 그룹 이름으로 검색',
                               ),
                       ),
                     SliverPadding(

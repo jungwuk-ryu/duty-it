@@ -47,7 +47,7 @@ class DutyTypesSheet extends StatelessWidget {
       ];
       return ConditionSheet(
         title: '근무 종류',
-        note: '병동 근무표에 적힌 글자 그대로 써요',
+        note: '병동 근무표에 적힌 글자 그대로',
         applyLabel: '근무 종류 추가',
         onApply: () => unawaited(DutyTypeSheet.create(context)),
         children: [
@@ -55,11 +55,11 @@ class DutyTypesSheet extends StatelessWidget {
             _Group(
               '무슨 근무인지 알려주세요',
               unknown,
-              about: (type) => '근무표에 ${roster.countOf(type.id)}칸 있어요',
+              about: (type) => '근무표에 ${roster.countOf(type.id)}칸',
             ),
           for (final (title, kinds) in _groups)
             _Group(title, live.where((type) => kinds.contains(type.kind))),
-          _Group('이제 안 써요', all.where((type) => type.archived)),
+          _Group('더는 안 쓰는 근무', all.where((type) => type.archived)),
         ],
       );
     });

@@ -69,7 +69,7 @@ class _WardLeaveSheetState extends State<WardLeaveSheet> {
           ? '나가기 전에 병동을 맡을 사람을 골라 주세요'
           : isLast
           ? '마지막 사람이 나가면 병동이 없어져요'
-          : '다시 들어오려면 초대 코드가 필요해요',
+          : '다시 들어오려면 초대 코드 필요',
       isBusy: _isBusy,
       canApply: !handsOn || successor != null,
       applyLabel: !handsOn
@@ -84,21 +84,18 @@ class _WardLeaveSheetState extends State<WardLeaveSheet> {
         return FriendRow(
           face: FriendFace(name: member.name),
           name: member.name,
-          note: member.isUploader ? '근무표를 올려 주는 사람이에요' : null,
+          note: member.isUploader ? '근무표 담당' : null,
           isChecked: member.id == _successorId,
           onTap: () => setState(() => _successorId = member.id),
         );
       },
       children: [
-        _Consequence(Icons.check_rounded, '내 달력의 근무는 그대로 남아요'),
+        _Consequence(Icons.check_rounded, '내 달력의 근무는 그대로'),
         _Consequence(
           Icons.visibility_off_outlined,
-          isLast ? '올린 근무표도 함께 지워져요' : '병동에서는 내 근무가 바로 사라져요',
+          isLast ? '올린 근무표도 함께 삭제' : '병동에서는 내 근무 삭제',
         ),
-        if (handsOn)
-          const RowsHeading('누가 맡을까요')
-        else
-          const SizedBox(height: 8),
+        if (handsOn) const RowsHeading('다음 담당') else const SizedBox(height: 8),
       ],
     );
   });

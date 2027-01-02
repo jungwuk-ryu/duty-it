@@ -89,22 +89,21 @@ void main() {
 
   testWidgets('reads a month, shows it and brings it in', (tester) async {
     await open(tester, [readingOf(_november, _full)]);
-    expect(find.text('캡처를 골라요'), findsNothing);
-    expect(findText('한 달이 다 보이게 캡처해요'), findsOneWidget);
+    expect(findText('한 달이 다 보이게 캡처'), findsOneWidget);
 
     await tester.tap(find.text('캡처 고르기'));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(find.text('캡처 읽는 중'), findsOneWidget);
-    expect(find.text('날짜와 표시를 찾고 있어요'), findsOneWidget);
+    expect(find.text('날짜와 표시 찾는 중'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-    expect(find.text('2026년 11월 · 30칸 중 30칸을 읽었어요'), findsOneWidget);
+    expect(find.text('2026년 11월 · 30칸 중 30칸 읽음'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     // Nothing was left to ask.
-    expect(findText('이렇게 옮길게요'), findsWidgets);
+    expect(findText('이렇게 옮길까요?'), findsWidgets);
     expect(picker.forgot, isTrue);
     expect(find.byType(ImportCompare), findsOneWidget);
     expect(cell('11월 1일 \\(일\\), 데이'), findsOneWidget);
@@ -132,8 +131,8 @@ void main() {
     ]);
     await read(tester);
     expect(findText('이 표시들은 어떤 근무예요?'), findsWidgets);
-    expect(find.text('10칸에 있어요'), findsOneWidget);
-    expect(find.text('6칸에 있어요'), findsOneWidget);
+    expect(find.text('10칸'), findsOneWidget);
+    expect(find.text('6칸'), findsOneWidget);
     expect(
       tester.widget<AppNormalButton>(button('2가지를 알려주세요')).enabled,
       isFalse,
@@ -153,10 +152,10 @@ void main() {
     expect(namesIn(1), ['나이트', '데이', '이브닝', '오프']);
 
     await tapDown(tester, inCard(1, choice('나이트')));
-    expect(find.text('나이트로 읽을게요'), findsOneWidget);
+    expect(find.text('나이트로 읽기'), findsOneWidget);
     expect(button('하나만 알려주세요'), findsOneWidget);
     await tapDown(tester, inCard(0, choice('오프')));
-    expect(find.text('오프로 읽을게요'), findsOneWidget);
+    expect(find.text('오프로 읽기'), findsOneWidget);
     await tester.tap(button('달력으로 확인하기'));
     await tester.pumpAndSettle();
     expect(cell('11월 5일 \\(목\\), 나이트'), findsOneWidget);
@@ -173,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
     await read(tester);
     expect(button('31칸 옮기기'), findsOneWidget);
-    await tapDown(tester, find.text('6칸 · 기억하고 있었어요'));
+    await tapDown(tester, find.text('6칸 · 기억해 둔 것'));
   });
 
   testWidgets('says why the pictures led nowhere', (tester) async {
@@ -208,7 +207,7 @@ void main() {
     ]);
     await read(tester);
     expect(findText('11월 5일 (목)'), findsOneWidget);
-    expect(findText('나이트처럼 보이는데 확실하지 않아요'), findsOneWidget);
+    expect(findText('나이트일 수도 있음'), findsOneWidget);
     expect(cell('11월 5일 \\(목\\), 근무 없음, 확인 필요'), findsOneWidget);
     expect(button('28칸 옮기기'), findsOneWidget);
 
@@ -221,7 +220,7 @@ void main() {
     await tester.tap(cell('11월 12일 \\(목\\), 근무 없음'));
     await tester.pumpAndSettle();
     expect(controller.openDay.value, isNull);
-    expect(findText('확인할 칸 1개는 그대로 둘게요. 나중에 채워도 돼요'), findsOneWidget);
+    expect(findText('확인할 칸 1개는 비워 두기'), findsOneWidget);
     await tester.tap(button('29칸 옮기기'));
     await tester.pumpAndSettle();
     expect(duty.dutyOn('2026-11-05'), 'N');
@@ -234,10 +233,10 @@ void main() {
     await read(tester);
     await tester.tap(cell('11월 1일 \\(일\\), 데이'));
     await tester.pumpAndSettle();
-    expect(findText('이렇게 읽었어요'), findsOneWidget);
+    expect(findText('읽은 결과'), findsOneWidget);
     await tester.tap(choice('이브닝').last);
     await tester.pumpAndSettle();
-    expect(findText('직접 골랐어요'), findsOneWidget);
+    expect(findText('직접 고름'), findsOneWidget);
     expect(cell('11월 1일 \\(일\\), 이브닝'), findsOneWidget);
     // The rest is a tap away.
     expect(choice('연차'), findsNothing);
@@ -270,7 +269,7 @@ void main() {
     expect(button('30칸 옮기기'), findsOneWidget);
 
     // Still to be changed.
-    await tester.tap(find.text('다른 달이에요'));
+    await tester.tap(find.text('다른 달'));
     await tester.pumpAndSettle();
     await tester.tap(choice('2026년 3월'));
     await tester.pumpAndSettle();
@@ -283,7 +282,7 @@ void main() {
     await open(tester, [readingOf(_november, _full)]);
     await read(tester);
     expect(find.text('2026년 11월'), findsOneWidget);
-    await tester.tap(find.text('다른 달이에요'));
+    await tester.tap(find.text('다른 달'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('직접 고르기'));
     await tester.pumpAndSettle();
@@ -324,7 +323,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2026년 11월'), findsOneWidget);
     await tester.dragUntilVisible(
-      findText('달력을 못 찾은 그림 1장은 뺐어요'),
+      findText('달력을 못 찾은 그림 1장 제외'),
       find.byType(ListView),
       const Offset(0, -200),
     );
@@ -360,7 +359,7 @@ void main() {
     ], ids: _full.split('').join(' '));
     await read(tester);
     await tester.dragUntilVisible(
-      findText('11월은 지금 근무표와 같아서 그대로 둬요'),
+      findText('11월은 지금 근무표와 같음'),
       find.byType(ListView),
       const Offset(0, -100),
     );
@@ -415,7 +414,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     // Back at the start, where one can go on.
-    expect(find.text('읽어 둔 달력이 있어요'), findsOneWidget);
+    expect(find.text('읽어 둔 달력'), findsOneWidget);
     expect(findTextContaining('11월'), findsWidgets);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -441,7 +440,7 @@ void main() {
     await tester.tap(find.text('캡처 고르기'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
-    expect(find.text('2장 중 1장째예요'), findsOneWidget);
+    expect(find.text('2장 중 1장째'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('캡처 고르기'), findsOneWidget);

@@ -67,7 +67,7 @@ class _WayInState extends State<WayIn> {
                 QrView(widget.url, label: widget.qrLabel),
                 const SizedBox(height: 10),
                 Text(
-                  '휴대폰 카메라로 비추면 들어와요',
+                  '휴대폰 카메라로 비추기',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: colors.secondaryText,

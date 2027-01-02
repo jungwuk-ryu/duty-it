@@ -139,7 +139,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
       null => ConditionSheet(
         onBack: widget.onBack,
         title: '친구가 보낸 초대',
-        note: '누가 보냈는지 보고 있어요',
+        note: '보낸 사람 확인 중',
         applyLabel: '친구 되기',
         isBusy: true,
         onApply: _nothing,
@@ -150,7 +150,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
         ConditionSheet(
           onBack: widget.onBack,
           title: '닫혔거나 없는 초대예요',
-          note: '한 사람만 쓸 수 있는 초대도 있어요',
+          note: '한 사람만 쓸 수 있는 초대일 수도 있어요',
           applyLabel: '확인',
           onApply: _close,
           children: const [
@@ -169,7 +169,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
       RequestSuccess(:final data) when data.isMine => ConditionSheet(
         onBack: widget.onBack,
         title: '내가 만든 초대예요',
-        note: '친구가 열면 서로 친구가 돼요',
+        note: '친구가 열면 연결',
         applyLabel: '확인',
         onApply: _close,
         children: const [SizedBox(height: 4)],
@@ -182,11 +182,11 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
         ),
         null when _accepted != null => ConditionSheet(
           title: '친구 요청을 보냈어요',
-          note: '${data.ownerName}님이 확인하면 친구가 돼요',
+          note: '${data.ownerName}님 확인 대기 중',
           applyLabel: '확인',
           onApply: _close,
           children: const [
-            RecordNote('친구가 되면 알림함에 알려 드려요.', top: 0),
+            RecordNote('친구가 되면 알림함으로 안내', top: 0),
             SizedBox(height: 4),
           ],
         ),
@@ -209,9 +209,7 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
     onBack: widget.onBack,
     leading: FriendFace(name: link.ownerName),
     title: '${link.ownerName}님이 근무를 같이 보자고 해요',
-    note: link.isInstant
-        ? '친구가 되면 서로 근무와 쉬는 날이 보여요'
-        : '${link.ownerName}님이 확인하면 친구가 돼요',
+    note: link.isInstant ? '서로 근무와 쉬는 날 공개' : '${link.ownerName}님이 확인하면 연결',
     isBusy: _isBusy,
     canApply: !asksName || _name.text.trim().isNotEmpty,
     applyLabel: isSignedIn ? '친구 되기' : '로그인하고 친구 되기',
@@ -229,9 +227,8 @@ class _ReceivedLinkSheetState extends State<ReceivedLinkSheet>
       if (asksName) ...[MyNameField(_name), const SizedBox(height: 4)],
       RecordNote(
         isSignedIn
-            ? '개인 일정은 보이지 않아요. 보이는 것은 언제든 바꿀 수 있어요.'
-            : '서로의 근무를 주고받고 누구에게 보일지는 계정으로 정해요. '
-                  '개인 일정은 보이지 않아요.',
+            ? '개인 일정은 비공개. 공개 범위는 언제든 변경 가능'
+            : '근무를 주고받으려면 계정이 필요해요. 개인 일정은 비공개',
         top: asksName ? 10 : 0,
       ),
       const SizedBox(height: 4),

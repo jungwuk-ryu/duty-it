@@ -135,14 +135,14 @@ class DutyAddSheet extends StatelessWidget {
                 way(
                   const Icon(Icons.calendar_today_outlined, size: 20),
                   '일정 넣기',
-                  '적는 대로 날짜와 시각을 읽어요',
+                  '날짜와 시각 자동 인식',
                   () => unawaited(_addPlan(page)),
                 ),
               if (FriendService.current?.isOffered.value ?? false)
                 way(
                   const Icon(Icons.people_outline_rounded),
                   '친구 추가',
-                  'QR이나 코드로 바로 이어져요',
+                  'QR · 코드 · 카톡',
                   () => _addFriend(page),
                 ),
               if (decor != null && decor.isOffered)

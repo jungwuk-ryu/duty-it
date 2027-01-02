@@ -156,10 +156,7 @@ void main() {
       await pumpWard(tester, space, size: _landscape);
       expect(at('초대').center.dy, greaterThan(at('72병동').top));
       expect(at('초대').center.dy, lessThan(at('가나대학교병원').bottom));
-      expect(
-        at('10명이 들어왔어요').left,
-        greaterThan(of(tester, WardHead).center.dx),
-      );
+      expect(at('10명 참여').left, greaterThan(of(tester, WardHead).center.dx));
       await tester.pumpWidget(const SizedBox());
       await pumpWard(tester, space);
       expect(at('초대').top, greaterThan(at('가나대학교병원').bottom));
@@ -172,7 +169,7 @@ void main() {
       Rect at(String shift) =>
           tester.getRect(within(WardBoard, find.text(shift)));
       expect({
-        for (final shift in ['데이', '이브닝', '나이트', '쉬어요']) at(shift).top,
+        for (final shift in ['데이', '이브닝', '나이트', '쉬는 사람']) at(shift).top,
       }, hasLength(1));
       expect(at('이브닝').left, greaterThan(at('데이').right));
       // Whoever works stands under the shift.

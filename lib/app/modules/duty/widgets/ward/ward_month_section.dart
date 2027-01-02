@@ -150,15 +150,10 @@ class WardMonthSection extends StatelessWidget {
               ] else
                 _Missing(ward, month: month, today: today, isAlone: !hasAny),
               if (known.any((person) => !person.hasJoined))
-                const RecordNote(
-                  '이름을 가린 사람은 아직 안 들어왔어요. 들어오면 이름이 보이고, '
-                  '근무도 그 사람 달력에 채워져요.',
-                ),
+                const RecordNote('이름이 가려진 사람은 아직 안 들어온 사람'),
               if (missing > 0)
                 RecordNote(
-                  hasAny
-                      ? '$missing명은 이 달 근무가 아직 없어요.'
-                      : '이 달 근무를 적은 사람이 아직 없어요.',
+                  hasAny ? '$missing명은 이 달 근무 없음' : '이 달 근무를 적은 사람 없음',
                 ),
               if (asksForNext) _Missing(ward, month: next, today: today),
             ],

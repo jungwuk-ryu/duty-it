@@ -171,7 +171,7 @@ class _WardCreateSheetState extends State<WardCreateSheet> {
     final hasName = _myName.text.trim().isNotEmpty;
     return ConditionSheet(
       title: '어느 병동이에요?',
-      note: '동료가 먼저 만들었다면 초대 코드로 들어가요',
+      note: '동료가 만든 병동은 초대 코드로',
       canApply: _hasPlace && hasName,
       applyLabel: !_hasPlace
           ? '병원과 병동을 적어 주세요'
@@ -219,7 +219,7 @@ class _WardCreateSheetState extends State<WardCreateSheet> {
   }
 
   Widget _rules() => ConditionSheet(
-    title: '병동에서는 이렇게 보여요',
+    title: '병동에 보이는 모습',
     isBusy: _isBusy,
     applyLabel: '${_place.$2} 만들기',
     onApply: () => unawaited(_create()),
@@ -233,7 +233,7 @@ class _WardCreateSheetState extends State<WardCreateSheet> {
     ),
     children: [
       const _MyWeek(),
-      const RecordNote('이름과 근무만 보이고, 일정과 메모는 안 보여요'),
+      const RecordNote('이름과 근무만 공개. 일정과 메모는 비공개'),
       WardVisibilityField(
         selected: _visibility,
         onSelected: (visibility) => setState(() => _visibility = visibility),
@@ -257,7 +257,7 @@ class _WardCreateSheetState extends State<WardCreateSheet> {
             SettingsToggleTile(
               icon: Icons.photo_camera_outlined,
               title: '누구나 근무표 올리기',
-              subtitle: _isOpenToUploads ? null : '나와 맡긴 사람만 올려요',
+              subtitle: _isOpenToUploads ? null : '나와 맡긴 사람만',
               checked: _isOpenToUploads,
               onToggle: () async =>
                   setState(() => _isOpenToUploads = !_isOpenToUploads),

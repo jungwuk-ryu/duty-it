@@ -24,8 +24,8 @@ class WardDifferencesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DutyCard(
-    title: '근무표와 다른 날이 ${days.length}일 있어요',
-    note: '${DutyWords.datesList(days)}은 내 달력에 적힌 그대로 뒀어요.',
+    title: '근무표와 다른 날 ${days.length}일',
+    note: '${DutyWords.datesList(days)} · 내 달력 그대로',
     child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: DutyCardButton(
@@ -91,7 +91,7 @@ class _WardDifferencesSheetState extends State<WardDifferencesSheet> {
     ];
     return ConditionSheet(
       title: '근무표와 다른 날',
-      note: '왼쪽이 내 달력, 오른쪽이 병동 근무표예요',
+      note: '왼쪽은 내 달력, 오른쪽은 병동 근무표',
       canApply: picked.isNotEmpty,
       applyLabel: picked.isEmpty
           ? '바꿀 날을 골라 주세요'

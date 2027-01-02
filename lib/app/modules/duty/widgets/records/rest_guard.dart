@@ -39,8 +39,8 @@ class RestGuard extends StatelessWidget {
           else
             _AllRested(
               title: summary.isComplete
-                  ? '${DateUtils.isSameMonth(month, now) ? '이번 달은' : '${month.month}월은'} 회복 시간이 모두 지켜졌어요'
-                  : '넣은 근무까지는 회복 시간이 지켜졌어요',
+                  ? '${DateUtils.isSameMonth(month, now) ? '이번 달' : '${month.month}월'} 회복 시간 모두 지켜짐'
+                  : '넣은 근무까지는 회복 시간 지켜짐',
             ),
           const SizedBox(height: 4),
           ..._facts(roster, summary, check),
@@ -73,7 +73,7 @@ class RestGuard extends StatelessWidget {
           label: '연속 나이트 최대 ${summary.longestNightRun}일',
           value: summary.longestNightRun <= DutyRestCheck.mostNightsInRow
               ? '기준 ${DutyRestCheck.mostNightsInRow}일 이하'
-              : '기준 ${DutyRestCheck.mostNightsInRow}일보다 길어요',
+              : '기준 ${DutyRestCheck.mostNightsInRow}일 초과',
         ),
       if (check.nightRuns > 0)
         RecordFact(
@@ -108,7 +108,7 @@ class RestGuard extends StatelessWidget {
           icon: Icons.hotel_outlined,
           label: '나이트 $nights번',
           value: nights > sleepLeave.sleepLeaveNights!
-              ? '${sleepLeave.name} 1일이 생겨요'
+              ? '${sleepLeave.name} 1일 발생'
               : '${sleepLeave.sleepLeaveNights}번을 넘으면 ${sleepLeave.name} 1일',
           isLast: true,
         ),
@@ -221,7 +221,7 @@ class _AllRested extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: RecordHeadline(title, note: '휴식 11시간, 연속 나이트 뒤 48시간 기준이에요'),
+            child: RecordHeadline(title, note: '휴식 11시간, 연속 나이트 뒤 48시간 기준'),
           ),
         ],
       ),

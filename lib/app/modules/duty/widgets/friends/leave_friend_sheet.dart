@@ -84,7 +84,7 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
 
   Widget _ways(BuildContext context) => ConditionSheet(
     title: widget.friend == null ? '차단과 신고' : '친구 끊기와 차단',
-    note: '어떤 걸 골라도 ${widget._name}님에게 알림은 가지 않아요',
+    note: '${widget._name}님에게 알림은 가지 않아요',
     children: [
       SettingsCard(
         child: Column(
@@ -94,7 +94,7 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
                 (
                   Icons.person_remove_outlined,
                   '친구 끊기',
-                  '서로 근무가 안 보여요. 다시 친구할 수 있어요',
+                  '서로 근무 비공개. 다시 친구 가능',
                   () => _go(
                     () => _service.endFriendship(friend),
                     '${friend.name}님과 친구를 끊었어요',
@@ -103,7 +103,7 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
               (
                 Icons.block_rounded,
                 '차단하기',
-                '친구 요청도 약속도 보낼 수 없어요',
+                '친구 요청과 약속 차단',
                 () => switch (widget.friend) {
                   final friend? => _go(
                     () => _service.block(friend),
@@ -115,7 +115,7 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
               (
                 Icons.flag_outlined,
                 '신고하기',
-                '불쾌한 이름이나 말을 듀잇이 확인해요',
+                '불쾌한 이름이나 말',
                 () => setState(() => _isReporting = true),
               ),
             ].indexed) ...[
@@ -140,14 +140,14 @@ class _LeaveFriendSheetState extends State<LeaveFriendSheet> {
         ),
       ),
       if (widget.friend != null)
-        const RecordNote('내 캘린더에 저장한 약속은 그대로 남아요.', top: 14),
+        const RecordNote('내 캘린더에 저장한 약속은 그대로예요.', top: 14),
       const SizedBox(height: 8),
     ],
   );
 
   Widget _reasons() => ConditionSheet(
     title: '무엇이 불편했나요?',
-    note: '듀잇이 확인하고 24시간 안에 알려드려요',
+    note: '24시간 안에 결과 안내',
     applyLabel: '신고하고 차단하기',
     canApply: _reason != null,
     isBusy: _isBusy,

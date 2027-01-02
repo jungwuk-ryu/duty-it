@@ -40,7 +40,7 @@ void main() {
                 selected: selected == null ? null : dutyDate(selected),
                 shown: shown == null ? null : dutyDate(shown),
                 marks: marks,
-                marksNote: '점은 다른 곳 면접이에요',
+                marksNote: '점은 다른 곳 면접',
                 choices: choices,
                 onPick: picked.add,
               ),
@@ -119,10 +119,10 @@ void main() {
       },
     );
     // Only where it is to be seen.
-    expect(findText('점은 다른 곳 면접이에요'), findsNothing);
+    expect(findText('점은 다른 곳 면접'), findsNothing);
     await tester.tap(find.byTooltip('다음 달'));
     await tester.pumpAndSettle();
-    expect(findText('점은 다른 곳 면접이에요'), findsOneWidget);
+    expect(findText('점은 다른 곳 면접'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('1월 14일.*이음종합병원 면접')), findsOneWidget);
     semantics.dispose();
   });
@@ -135,14 +135,14 @@ void main() {
       choices: [
         (
           icon: Icons.event_busy_rounded,
-          label: '아직 몰라요',
+          label: '아직 모름',
           onTap: () => cleared++,
         ),
       ],
     );
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('아직 몰라요'));
-    await tester.tap(find.text('아직 몰라요'));
+    await tester.ensureVisible(find.text('아직 모름'));
+    await tester.tap(find.text('아직 모름'));
     await tester.pumpAndSettle();
     expect(cleared, 1);
     expect(picked, isEmpty);

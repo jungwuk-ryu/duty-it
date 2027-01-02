@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:duty_it/app/core/friends/ward.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/models/friend_scope.dart';
 import 'package:duty_it/app/modules/duty/widgets/comes_into_sight.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_card.dart';
@@ -51,9 +50,7 @@ class WardPage extends StatelessWidget {
         if (ward.months.isNotEmpty && !ward.me.isInRoster)
           DutyCard(
             title: '근무표에서 내 이름을 못 찾았어요',
-            note:
-                '지금은 ‘${ward.me.name}’${KoreanParticle.by(ward.me.name)} '
-                '들어와 있어요. 근무표와 이름이 같아야 채워져요.',
+            note: '지금 이름은 ‘${ward.me.name}’. 근무표와 같아야 채워져요.',
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: DutyCardButton(
@@ -111,10 +108,10 @@ class _FirstRoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DutyCard(
-    title: '아직 보이는 근무가 없어요',
+    title: '아직 보이는 근무 없음',
     note: ward.me.canUpload
-        ? '각자 달력에 쓴 근무가 여기에 모여요. 근무표를 올리면 한 번에 채워져요.'
-        : '각자 달력에 쓴 근무가 여기에 모여요. ${WardWords.whoUploads(ward)}.',
+        ? '근무표를 올리면 한 번에 채워져요.'
+        : WardWords.whoUploads(ward),
     child: ward.me.canUpload
         ? Align(
             alignment: AlignmentDirectional.centerStart,

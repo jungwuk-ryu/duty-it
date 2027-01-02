@@ -392,7 +392,7 @@ class PersonNow {
       );
     }
     if (type.kind == DutyKind.unknown || !type.hasTimes) {
-      return PersonNow._(PersonState.unknown, type.name, '시간은 몰라요', type: type);
+      return PersonNow._(PersonState.unknown, type.name, '시간 모름', type: type);
     }
     final start = type.startMinute!;
     if (minute < start) {
@@ -407,8 +407,8 @@ class PersonNow {
     }
     final end = DutyWords.clock(start + type.length);
     return type.kind == DutyKind.call
-        ? PersonNow._(PersonState.free, '대기 끝', '$end에 끝났어요', type: type)
-        : PersonNow._(PersonState.free, '퇴근했어요', '$end에 끝났어요', type: type);
+        ? PersonNow._(PersonState.free, '대기 끝', '$end 종료', type: type)
+        : PersonNow._(PersonState.free, '퇴근', '$end 종료', type: type);
   }
 
   static PersonNow _ofStatus(String? status) => switch (status) {
@@ -416,16 +416,12 @@ class PersonNow {
     'ON_CALL' => const PersonNow._(PersonState.working, '대기 중', ''),
     'SLEEPING' => const PersonNow._(PersonState.sleeping, '자는 중', ''),
     'BEFORE_WORK' => const PersonNow._(PersonState.beforeWork, '출근 전', ''),
-    'AFTER_WORK' => const PersonNow._(PersonState.free, '퇴근했어요', ''),
+    'AFTER_WORK' => const PersonNow._(PersonState.free, '퇴근', ''),
     'DAY_OFF' => const PersonNow._(PersonState.free, '쉬는 날', ''),
     _ => unknown,
   };
 
-  static const unknown = PersonNow._(
-    PersonState.unknown,
-    '아직 몰라요',
-    '근무표가 아직 없어요',
-  );
+  static const unknown = PersonNow._(PersonState.unknown, '아직 모름', '근무표 없음');
 
   final PersonState state;
   final String title;

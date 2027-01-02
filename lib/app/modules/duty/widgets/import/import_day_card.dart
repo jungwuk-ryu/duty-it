@@ -3,7 +3,6 @@ import 'package:duty_it/app/core/duty/duty_import.dart';
 import 'package:duty_it/app/core/duty/duty_signs.dart';
 import 'package:duty_it/app/core/duty/duty_words.dart';
 import 'package:duty_it/app/core/utils/app_utils.dart';
-import 'package:duty_it/app/core/utils/korean_particle.dart';
 import 'package:duty_it/app/modules/duty/controllers/duty_import_controller.dart';
 import 'package:duty_it/app/modules/duty/widgets/duty_letter.dart';
 import 'package:duty_it/app/modules/duty/widgets/import/capture_piece.dart';
@@ -142,28 +141,28 @@ class ImportDayCard extends StatelessWidget {
     final was = roster.typeOn(month.dateOf(day));
     final now = import.dutyOn(month, day);
     final isOther = was != null && now != null && now != was.id;
-    final present = '지금은 ${was?.name}${KoreanParticle.isA(was?.name ?? '')}';
-    if (month.isCorrected(day)) return isOther ? present : '직접 골랐어요';
+    final present = '지금은 ${was?.name}';
+    if (month.isCorrected(day)) return isOther ? present : '직접 고름';
     final sign = import.signOn(month, day);
     if (import.source == ImportSource.phone) {
       if (month.isUnsure(day)) return '근무가 여러 개 적혀 있어요. 어느 쪽이 맞아요?';
-      if (sign == null) return isOther ? present : '캘린더에 적힌 근무가 없어요';
+      if (sign == null) return isOther ? present : '캘린더에 적힌 근무 없음';
       if (sign.answer == null) return '하루만 있는 제목이에요. 어떤 근무예요?';
-      if (sign.answer == const SignAnswer.none()) return '근무가 아닌 제목만 있어요';
-      return isOther ? present : '캘린더에 이렇게 적혀 있어요';
+      if (sign.answer == const SignAnswer.none()) return '근무가 아닌 제목만 있음';
+      return isOther ? present : '캘린더에 적힌 그대로';
     }
     if (month.isUnsure(day)) {
       if (sign == null && import.source == ImportSource.photo) {
-        return '사진에 안 나온 날이에요';
+        return '사진에 안 나온 날';
       }
       final guess = roster.types[import.guessOn(month, day)];
-      return guess == null ? '이 칸은 잘 안 보여요' : '${guess.name}처럼 보이는데 확실하지 않아요';
+      return guess == null ? '잘 안 보이는 칸' : '${guess.name}일 수도 있음';
     }
     if (sign == null) {
-      return isOther ? present : '${import.source.origin}에 표시가 안 보여요';
+      return isOther ? present : '${import.source.origin}에 표시 없음';
     }
     if (sign.answer == null) return '하루만 있는 표시예요. 어떤 근무예요?';
-    if (sign.answer == const SignAnswer.none()) return '근무가 아닌 표시만 있어요';
-    return isOther ? present : '이렇게 읽었어요';
+    if (sign.answer == const SignAnswer.none()) return '근무가 아닌 표시만 있음';
+    return isOther ? present : '읽은 결과';
   }
 }

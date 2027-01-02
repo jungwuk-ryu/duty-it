@@ -92,11 +92,11 @@ class ImportResume extends StatelessWidget {
         : '${names.first}–${names.last}';
     return ResumeTile(
       title: switch (import.source) {
-        ImportSource.captures => '읽어 둔 달력이 있어요',
-        ImportSource.photo => '읽어 둔 근무표가 있어요',
-        ImportSource.phone => '찾아 둔 근무가 있어요',
+        ImportSource.captures => '읽어 둔 달력',
+        ImportSource.photo => '읽어 둔 근무표',
+        ImportSource.phone => '찾아 둔 근무',
       },
-      note: '$span · 이어서 확인해요',
+      note: '$span · 이어서 확인',
       onTap: onTap,
     );
   }

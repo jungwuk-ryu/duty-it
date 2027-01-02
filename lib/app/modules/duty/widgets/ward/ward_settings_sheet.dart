@@ -44,7 +44,7 @@ class WardSettingsSheet extends StatelessWidget {
     final ward = keeper.ward;
     if (ward == null) {
       return const ConditionSheet(
-        title: '지금은 병동에 들어가 있지 않아요',
+        title: '들어가 있는 병동 없음',
         children: [SizedBox(height: 12)],
       );
     }
@@ -60,10 +60,7 @@ class WardSettingsSheet extends StatelessWidget {
       title: '${ward.name} 설정',
       note: [
         ward.hospital,
-        if (me.isOwner)
-          '내가 맡고 있어요'
-        else if (owner != null)
-          '${owner.name}님이 맡고 있어요',
+        if (me.isOwner) '내가 담당' else if (owner != null) '담당 ${owner.name}님',
       ].join(' · '),
       footer: Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -109,7 +106,7 @@ class WardSettingsSheet extends StatelessWidget {
                 title: '내 이름',
                 subtitle: ward.months.isEmpty || me.isInRoster
                     ? me.name
-                    : '${me.name} · 근무표에 없어요',
+                    : '${me.name} · 근무표에 없음',
                 trailing: const SettingsChevron(),
                 onTap: () => unawaited(WardNameSheet.show(context)),
               ),
@@ -126,7 +123,7 @@ class WardSettingsSheet extends StatelessWidget {
                 SettingsToggleTile(
                   icon: Icons.photo_camera_outlined,
                   title: '누구나 근무표 올리기',
-                  subtitle: ward.isOpenToUploads ? null : '나와 맡긴 사람만 올려요',
+                  subtitle: ward.isOpenToUploads ? null : '나와 맡긴 사람만',
                   checked: ward.isOpenToUploads,
                   onToggle: () => _save(
                     keeper.saveRules(isOpenToUploads: !ward.isOpenToUploads),
@@ -157,7 +154,7 @@ class WardSettingsSheet extends StatelessWidget {
           ],
         ),
         if (me.isOwner && ward.members.length > 1)
-          const RecordNote('이름을 누르면 내보낼 수 있어요'),
+          const RecordNote('내보내려면 이름 누르기'),
         const SizedBox(height: 4),
       ],
     );

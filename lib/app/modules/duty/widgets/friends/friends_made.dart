@@ -153,11 +153,11 @@ class FriendsMade extends StatelessWidget {
         : FriendWords.free(best.part.single.time);
     final words = best != null
         ? free == null
-              ? '${DutyWords.dateWithWeekday(best.day)}에 종일 같이 쉬어요'
-              : '${DutyWords.dateWithWeekday(best.day)} $free에 볼 수 있어요'
+              ? '${DutyWords.dateWithWeekday(best.day)} 종일 같이 쉼'
+              : '${DutyWords.dateWithWeekday(best.day)} $free 같이 비는 시간'
         : together.knowsMine
-        ? '근무표가 더 나오면 같이 쉬는 날을 찾아드려요'
-        : '내 근무표를 넣으면 같이 쉬는 날을 찾아드려요';
+        ? '근무표가 더 나오면 같이 쉬는 날 표시'
+        : '내 근무표를 넣으면 같이 쉬는 날 표시';
     return [
       TwoOfUs(name: friend.name, day: best?.day),
       const SizedBox(height: 14),
@@ -214,8 +214,8 @@ class FriendsMade extends StatelessWidget {
     if (best == null) {
       return TimeTogetherCard(
         title: together.knowsMine
-            ? '근무표가 더 나오면 같이 쉬는 날을 찾아드려요'
-            : '내 근무표를 넣으면 같이 쉬는 날을 찾아드려요',
+            ? '근무표가 더 나오면 같이 쉬는 날 표시'
+            : '내 근무표를 넣으면 같이 쉬는 날 표시',
         isFound: false,
       );
     }

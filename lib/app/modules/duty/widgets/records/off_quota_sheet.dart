@@ -50,7 +50,7 @@ class OffQuotaSheet extends StatelessWidget {
       final balance = year.offBalance;
       return ConditionSheet(
         title: '오프 기준',
-        note: '병원마다 달라요. 근무표 짜는 분께 들은 대로 골라요',
+        note: '병원마다 달라요. 근무표 짜는 분께 확인',
         children: [
           AppSegmentedControl(
             segments: const [
@@ -86,7 +86,7 @@ class OffQuotaSheet extends StatelessWidget {
               liveRegion: true,
               child: RecordHeadline(
                 quota == null
-                    ? '${month.year}년 공휴일이 아직 정해지지 않았어요'
+                    ? '${month.year}년 공휴일 미정'
                     : '${month.month}월 기준 $quota일, 받은 오프 ${summary.offDays}일',
                 note: months < 2
                     ? null
@@ -99,7 +99,7 @@ class OffQuotaSheet extends StatelessWidget {
               ),
             ),
           ),
-          const RecordNote('연차와 다른 휴가는 오프로 세지 않아요. 당일에 쉬라고 한 응급 오프는 오프로 세요'),
+          const RecordNote('연차와 휴가는 제외, 응급 오프는 포함'),
         ],
       );
     });

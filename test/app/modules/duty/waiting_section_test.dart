@@ -133,7 +133,7 @@ void main() {
       Get.back<void>();
       await tester.pumpAndSettle();
       expect(space.service.room.room.value!.name, '입사 동기');
-      expect(find.text('친구를 기다리고 있어요'), findsOneWidget);
+      expect(find.text('친구 기다리는 중'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -163,7 +163,7 @@ void main() {
       await tester.pumpAndSettle();
       // Whose it is is looked at before anything comes of it.
       await _tap(tester, find.text('김서연님과 친구 되기'));
-      expect(findText('김서연님을 기다리고 있어요'), findsOneWidget);
+      expect(findText('김서연님 기다리는 중'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -206,7 +206,7 @@ void main() {
         tester,
         starts: {'김서연': '2026-12-21', '박지우': '2026-12-29', '이하은': '2026-12-30'},
       );
-      expect(find.text('시작했어요'), findsOneWidget);
+      expect(find.text('시작함'), findsOneWidget);
       expect(find.text('오늘 시작'), findsOneWidget);
       expect(find.text('내일 시작'), findsOneWidget);
       await closeFriends(tester);
@@ -219,7 +219,7 @@ void main() {
       await _tap(tester, find.text('내 시작일 넣기'));
       // Most of the others begin in January.
       expect(find.text('2027년 1월'), findsOneWidget);
-      expect(findText('‘입사 동기’ 사람들에게만 보여요'), findsOneWidget);
+      expect(findText('‘입사 동기’ 사람들에게만 공개'), findsOneWidget);
       await _tap(tester, find.text('4'));
       expect(find.byType(DayPickSheet), findsNothing);
       expect(findText('1월 4일에 시작해요. 같은 날 시작하는 사람이 2명이에요'), findsOneWidget);
@@ -236,7 +236,7 @@ void main() {
         tester,
         find.byWidgetPredicate((widget) => widget is FriendFace && widget.isMe),
       );
-      await _tap(tester, find.text('아직 몰라요'));
+      await _tap(tester, find.text('아직 모름'));
       expect(findText('시작일을 비웠어요'), findsOneWidget);
       expect(_facesBeside(tester, '아직'), ['나', '최민준']);
       expect(space.line.told, hasLength(2));

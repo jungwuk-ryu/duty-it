@@ -106,7 +106,7 @@ class _DeadlineSectionState extends State<DeadlineSection> {
                 RecordLink(
                   icon: Icons.notifications_none_rounded,
                   title: '마감 알림',
-                  note: '며칠 전에 알려드릴지 골라 보세요',
+                  note: '알림 받을 날 고르기',
                   onTap: () => Get.toNamed(Routes.NOTIFICATION_SETTINGS),
                 ),
               ],
@@ -324,7 +324,7 @@ class _Hint extends StatelessWidget {
   Widget build(BuildContext context) => RecordLink(
     icon: Icons.bookmark_border_rounded,
     title: '다가오는 마감',
-    note: isSignedIn ? '행사와 공고를 북마크하면 마감일이 여기 모여요' : '로그인하고 북마크하면 마감일이 여기 모여요',
+    note: isSignedIn ? '행사와 공고를 북마크하면 마감일 표시' : '로그인하고 북마크하면 마감일 표시',
     onTap: () => isSignedIn
         ? MainViewController.showTab(MainViewController.events)
         : unawaited(Get.toNamed(Routes.LOGIN)),

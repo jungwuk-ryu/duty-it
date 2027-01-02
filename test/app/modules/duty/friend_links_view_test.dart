@@ -60,7 +60,7 @@ void main() {
       expect(find.text('나님이 근무를 같이 보자고 해요'), findsOneWidget);
       // What they get to see has none of my duties, and nor has this.
       expect(find.byType(SampleTogether), findsOneWidget);
-      expect(findTextContaining('내 근무는 친구가 된 뒤에만 보여요'), findsOneWidget);
+      expect(findTextContaining('근무는 친구가 된 뒤에만 공개'), findsOneWidget);
       space.takeTold();
 
       await _tap(tester, find.text('보내기'));
@@ -135,7 +135,7 @@ void main() {
       final space = await FriendSpace.open(before: (it) => it.meet('하은'));
       await _open(tester, _sendLink);
       expect(find.text('다른 일 하는 친구'), findsNothing);
-      expect(findTextContaining('보낼 때 만들어져요'), findsOneWidget);
+      expect(findTextContaining('보낼 때 생성'), findsOneWidget);
       space.takeTold();
       await _tap(tester, find.text('보내기'));
       await _tap(tester, find.text('메시지 복사'));
@@ -253,7 +253,7 @@ void main() {
       final space = await scene();
       final token = _tokenFrom(space, '하은', 'MANY');
       await _open(tester, (context) => ReceivedLinkSheet.show(context, token));
-      expect(find.text('하은님이 확인하면 친구가 돼요'), findsOneWidget);
+      expect(find.text('하은님이 확인하면 연결'), findsOneWidget);
       await _tap(tester, find.text('친구 되기'));
       expect(find.text('친구 요청을 보냈어요'), findsOneWidget);
       await _tap(tester, find.text('확인'));

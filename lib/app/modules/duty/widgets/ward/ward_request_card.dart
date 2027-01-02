@@ -44,8 +44,8 @@ class WardRequestCard extends StatelessWidget {
     lines: [
       // Without a roster nobody is in it, which says nothing of them.
       if (ward.months.isNotEmpty)
-        request.isInRoster ? '근무표에 있는 이름이에요' : '근무표에 없는 이름이에요',
-      if (!request.isInvited) '초대 없이 병동 이름으로 찾아왔어요',
+        request.isInRoster ? '근무표에 있는 이름' : '근무표에 없는 이름',
+      if (!request.isInvited) '초대 없이 찾아온 사람',
     ],
     no: '거절',
     onNo: () => unawaited(_decline()),

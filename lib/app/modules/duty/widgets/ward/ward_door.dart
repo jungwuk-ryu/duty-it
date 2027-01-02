@@ -29,7 +29,7 @@ class WardDoor extends StatelessWidget {
   Widget build(BuildContext context) => switch (application) {
     null => DutyCard(
       title: '우리 병동을 만들어 볼까요?',
-      note: '각자 쓴 근무가 한 화면에 모여요. 근무표 한 장으로 다 같이 채울 수도 있어요.',
+      note: '각자 써도, 근무표 한 장으로 채워도',
       child: _Buttons([
         DutyCardButton(
           icon: WardHead.icon,
@@ -45,7 +45,7 @@ class WardDoor extends StatelessWidget {
     ),
     final application when application.isDeclined => DutyCard(
       title: '${application.name}에 들어가지 못했어요',
-      note: '초대 코드를 넣고 다시 요청할 수 있어요.',
+      note: '초대 코드로 다시 요청 가능',
       child: _Buttons([
         DutyCardButton(
           icon: Icons.vpn_key_outlined,
@@ -60,7 +60,7 @@ class WardDoor extends StatelessWidget {
       ]),
     ),
     final application => DutyCard(
-      title: '${application.name}에서 확인하고 있어요',
+      title: '${application.name}에서 확인 중',
       note:
           '${application.hospital} · '
           '${application.ownerName ?? '병동을 맡은 분'}'

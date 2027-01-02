@@ -121,7 +121,7 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) => AnswerCard(
     face: FriendFace(name: request.name),
     title: '${request.name}님이 친구가 되고 싶어 해요',
-    lines: const ['받으면 근무와 쉬는 날이 서로 보여요'],
+    lines: const ['서로 근무와 쉬는 날 공개'],
     trailing: IconButton(
       tooltip: '${request.name}님 차단이나 신고',
       onPressed: () => unawaited(LeaveFriendSheet.showFor(context, request)),
@@ -169,13 +169,13 @@ abstract final class InvitationWords {
     return [
       '${invitation.name}님은 $hours 비어요',
       switch (mine) {
-        null => '내 근무를 아직 모르는 날이에요',
+        null => '내 근무 미입력',
         final mine => [
           '나는 ${mine.name}',
           switch (common.time) {
-            final time? when time.isWholeDay => '종일 같이 쉬어요',
-            final time? => '${FriendWords.free(time)} 같이 비어요',
-            null when common.isKnown => '같이 비는 때가 없어요',
+            final time? when time.isWholeDay => '종일 같이 쉼',
+            final time? => '${FriendWords.free(time)} 같이 비는 시간',
+            null when common.isKnown => '같이 비는 때 없음',
             null => null,
           },
         ].nonNulls.join(' · '),

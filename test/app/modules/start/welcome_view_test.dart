@@ -151,7 +151,7 @@ void main() {
 
     testWidgets('to the roster', (tester) async {
       final duty = await open(tester);
-      await tap(tester, find.text('병원에서 일해요'));
+      await tap(tester, find.text('병원 근무 중'));
       isIn(duty, MainViewController.dutyCalendar, DutyRole.nurse);
       expect(duty.store.settings.value.opensFirst, isTrue);
       expect(duty.store.hasDuties, isFalse);
@@ -189,7 +189,7 @@ void main() {
       final duty = await open(tester);
       await tap(tester, findText('채용 공고'));
       isIn(duty, MainViewController.jobs, DutyRole.student);
-      expect(findText('지원하면 마감, 발표, 면접이 캘린더에 모여요'), findsOneWidget);
+      expect(findText('마감 · 발표 · 면접을 캘린더에'), findsOneWidget);
       await close(tester);
     });
 
@@ -220,7 +220,7 @@ void main() {
       expect(duty.dutyOn('2026-12-08'), isNull);
       expect(findText('어젯밤 시작한 나이트로 넣었어요'), findsOneWidget);
 
-      await tap(tester, find.text('오늘 밤이에요'));
+      await tap(tester, find.text('오늘 밤 근무'));
       expect(duty.dutyOn('2026-12-07'), isNull);
       expect(duty.dutyOn('2026-12-08'), 'N');
       expect(findText('오늘 밤 나이트로 바꿨어요'), findsOneWidget);
@@ -234,7 +234,7 @@ void main() {
       await tap(tester, find.text('나이트'));
       expect(duty.dutyOn('2026-12-31'), 'N');
       expect(duty.calendar.currentDate.month, 12);
-      await tap(tester, find.text('오늘 밤이에요'));
+      await tap(tester, find.text('오늘 밤 근무'));
       expect(duty.dutyOn('2027-01-01'), 'N');
       expect(duty.calendar.currentDate.month, 1);
       await close(tester);
@@ -325,7 +325,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('쓰던 계정으로 로그인'), findsNothing);
-      expect(find.text('계정에서 근무표를 찾고 있어요'), findsOneWidget);
+      expect(find.text('계정에서 근무표 찾는 중'), findsOneWidget);
 
       account.holdsBack!.complete();
       await tester.pumpAndSettle();
@@ -418,11 +418,11 @@ void main() {
     final duty = await open(tester);
     for (final label in [
       '무엇부터 볼까요?',
-      '병원에서 일해요, 근무표',
+      '병원 근무, 근무표',
       '이브닝, 오늘 근무로 넣고 시작하기',
       '간호학생, 행사와 봉사',
       '취업 준비, 채용 공고',
-      '합격하고 기다려요, 발령 대기',
+      '합격 후 대기, 발령 대기',
     ]) {
       expect(find.semantics.byLabel(label), findsOne, reason: label);
     }
@@ -465,7 +465,7 @@ void main() {
         link: const InviteLink('abcdefgh'),
       );
       final links = Get.find<AppLinkService>();
-      await tester.tap(find.text('병원에서 일해요'));
+      await tester.tap(find.text('병원 근무 중'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 300));

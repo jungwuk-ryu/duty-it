@@ -136,7 +136,7 @@ void main() {
         ),
       );
       expect(find.text('이날 근무를 몰라요 1'), findsNothing);
-      expect(findTextContaining('이날 근무를 몰라요'), findsOneWidget);
+      expect(findTextContaining('이날 근무 모름'), findsOneWidget);
       // Only who can come is picked from the start.
       expect(find.text('1명에게 물어보기'), findsOneWidget);
       await closeFriends(tester);
@@ -156,7 +156,7 @@ void main() {
       tester,
       (context) => InvitationSheet.show(context, dutyDate('2026-12-13')),
     );
-    expect(findText('김서연님과 만나는 날이에요'), findsOneWidget);
+    expect(findText('김서연님과 만나는 날'), findsOneWidget);
     expect(findTextContaining('김서연님은 10:00부터 비어요'), findsOneWidget);
     // Nobody asked me, but I can still say no.
     await _tap(tester, find.text('어려워요'));
@@ -176,7 +176,7 @@ void main() {
       expect(findText('같이 쉬는 날 3일'), findsOneWidget);
       expect(findText('9, 13, 20일'), findsOneWidget);
       await _tap(tester, find.text('1월'));
-      expect(findText('1월 근무표가 아직 없어요'), findsOneWidget);
+      expect(findText('1월 근무표 없음'), findsOneWidget);
       await closeFriends(tester);
     });
 

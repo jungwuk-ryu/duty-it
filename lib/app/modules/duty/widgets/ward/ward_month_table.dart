@@ -64,7 +64,7 @@ class WardMonthTable extends StatelessWidget {
       isStrong: isMe,
       label: [
         name,
-        if (!person.hasJoined) '아직 안 들어왔어요',
+        if (!person.hasJoined) '아직 안 들어옴',
         '${DutyWords.date(day)} ${person.roster.typeOn(day)?.name ?? '모름'}',
       ].join(', '),
       hint: onTap == null ? null : '한 달 근무 보기',

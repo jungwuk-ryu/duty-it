@@ -67,7 +67,7 @@ class _WardInviteSheetState extends State<WardInviteSheet> {
     barrierColor: Colors.black.withValues(alpha: .32),
     builder: (dialog) => AccountDialog(
       title: '새 코드로 바꿀까요?',
-      content: '전에 보낸 코드와 링크로는 더 이상 들어올 수 없어요.',
+      content: '전에 보낸 코드와 링크는 못 쓰게 돼요.',
       actionText: '바꾸기',
       action: () async {
         final result = await _keeper.renewInvite();
@@ -88,7 +88,7 @@ class _WardInviteSheetState extends State<WardInviteSheet> {
       context,
       _isLinkThere
           ? '$line\n${invite.url}\n초대 코드 $code'
-          : '$line\n듀잇 앱 ‘함께’에서 초대 코드 $code 를 넣어 주세요',
+          : '$line\n듀잇 앱 > 함께 > 초대 코드 $code',
       subject: line,
     );
   }
@@ -107,7 +107,6 @@ class _WardInviteSheetState extends State<WardInviteSheet> {
     final waiting = ward.waitingNames;
     return ConditionSheet(
       title: '${ward.name}에 초대하기',
-      note: ward.months.isEmpty ? '코드를 넣으면 들어올 수 있어요' : '들어오면 그 사람 달력이 바로 채워져요',
       footer: invite == null
           ? null
           : TwoButtons(
@@ -134,10 +133,7 @@ class _WardInviteSheetState extends State<WardInviteSheet> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              RecordNote(
-                '${DutyWords.date(invite.expiresAt)}까지 쓸 수 있어요',
-                top: 0,
-              ),
+              RecordNote('${DutyWords.date(invite.expiresAt)}까지 유효', top: 0),
               TextButton(
                 onPressed: () => unawaited(_renew()),
                 style: TextButton.styleFrom(
@@ -185,10 +181,10 @@ class _WardInviteSheetState extends State<WardInviteSheet> {
           [
             if (ward.asksFirst)
               ward.me.isOwner
-                  ? '들어오고 싶다고 하면 내가 확인해요.'
-                  : '${ward.owner?.name ?? '맡은 사람'}님이 확인하면 들어와요.',
-            '병동에서는 이름과 근무만 보여요.',
-          ].join(' '),
+                  ? '들어올 사람은 내가 확인'
+                  : '${ward.owner?.name ?? '맡은 사람'}님 확인 후 참여',
+            '이름과 근무만 공개',
+          ].join(' · '),
           top: 14,
         ),
         const SizedBox(height: 4),

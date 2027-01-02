@@ -27,7 +27,7 @@ class ExportCard extends StatelessWidget {
     child: RecordLink(
       icon: Icons.ios_share_rounded,
       title: '기록 저장하기',
-      note: '날짜마다 한 줄인 표 파일로 내보내요',
+      note: '날짜마다 한 줄인 표 파일',
       onTap: () => unawaited(ExportSheet.show(context, from: from, to: to)),
     ),
   );
@@ -79,7 +79,7 @@ class ExportSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ConditionSheet(
     title: '$_period 기록 저장하기',
-    note: '엑셀에서 열리는 표예요. 이름과 병원, 금액은 담기지 않아요',
+    note: '엑셀용 표. 이름 · 병원 · 금액 제외',
     children: [
       SettingsCard(
         child: Column(
@@ -93,7 +93,7 @@ class ExportSheet extends StatelessWidget {
             SettingsTile(
               icon: Icons.edit_note_rounded,
               title: '초과 근무와 식사 기록까지',
-              subtitle: '적어 둔 것만 담겨요',
+              subtitle: '적어 둔 것만',
               onTap: () => unawaited(_share(context, withRecords: true)),
             ),
           ],

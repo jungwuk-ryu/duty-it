@@ -44,7 +44,7 @@ class _RosterViewersState extends State<RosterViewers> {
 
   static String _seen(List<Friend> friends) {
     final all = {for (final friend in friends) friend.shares};
-    return all.length == 1 ? FriendWords.sharing(all.single) : '사람마다 달라요';
+    return all.length == 1 ? FriendWords.sharing(all.single) : '사람마다 다름';
   }
 
   @override
@@ -93,7 +93,7 @@ class _RosterViewersState extends State<RosterViewers> {
         _row(
           face: const FriendFace.icon(Icons.checklist_rounded, size: 36),
           name: '골라서 바꾸기',
-          note: '친구를 여러 명 골라 한 번에 바꿔요',
+          note: '여러 명을 한 번에',
           onTap: () => unawaited(FriendListView.open(picks: true)),
         ),
       if (_service.links.isOpen.value && scope.isEveryone)
@@ -101,21 +101,20 @@ class _RosterViewersState extends State<RosterViewers> {
           face: const FriendFace.icon(Icons.link_rounded, size: 36),
           name: '링크로 보는 사람',
           note: _service.links.duty.value?.url == null
-              ? '앱이 없는 사람에게도 보여 줄 수 있어요'
-              : '주소를 아는 사람은 누구나 볼 수 있어요',
+              ? '앱이 없는 사람에게도'
+              : '주소를 아는 사람 누구나',
           onTap: () => unawaited(DutyLinkSheet.show(context)),
         ),
       if (scope.isEveryone)
         _row(
           face: const FriendFace.icon(Icons.badge_outlined, size: 36),
           name: '친구에게 보이는 내 이름',
-          note: _service.profile.value?.name ?? '닉네임과 다르게 정할 수 있어요',
+          note: _service.profile.value?.name ?? '닉네임과 다른 이름 가능',
           onTap: () => unawaited(MyNameSheet.show(context)),
         ),
     ];
     return RecordSection(
       title: '내 근무를 보는 사람',
-      aside: '눌러서 바꿀 수 있어요',
       padding: const EdgeInsets.fromLTRB(14, 6, 10, 14),
       children: [
         for (final (index, row) in rows.indexed) ...[
@@ -128,7 +127,7 @@ class _RosterViewersState extends State<RosterViewers> {
             ),
           row,
         ],
-        const RecordNote('개인 일정은 누구에게도 보이지 않아요.'),
+        const RecordNote('개인 일정은 누구에게도 비공개'),
       ],
     );
   }

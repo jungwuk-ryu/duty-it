@@ -90,7 +90,7 @@ class WishSheet extends StatelessWidget {
               icon: Icons.event_outlined,
               title: '신청 마감일',
               subtitle: deadline == null
-                  ? '정해 두면 며칠 남았는지 보여요'
+                  ? '남은 날 표시'
                   : DutyWords.dateWithWeekday(deadline),
               trailing: deadline == null
                   ? const SettingsChevron()

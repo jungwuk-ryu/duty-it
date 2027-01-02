@@ -23,13 +23,8 @@ class NewGroupSheet extends StatelessWidget {
         child: Column(
           children: [
             for (final (index, (choice, icon, title, note)) in const [
-              (
-                NewGroup.friends,
-                Icons.group_outlined,
-                '친구',
-                '각자 쓴 근무표를 모아서 봐요',
-              ),
-              (NewGroup.ward, WardHead.icon, '병동', '근무표 한 장을 다 같이 써요'),
+              (NewGroup.friends, Icons.group_outlined, '친구', '각자 쓴 근무표 모아 보기'),
+              (NewGroup.ward, WardHead.icon, '병동', '근무표 한 장 함께 쓰기'),
               (NewGroup.code, Icons.vpn_key_outlined, '병동 초대 코드 넣기', null),
             ].indexed) ...[
               if (index > 0)

@@ -53,7 +53,7 @@ void main() {
       '12월 9일 (수), 오프, 김서연 종일, 이하늘 14:00부터',
       '12월 12일 (토), 쓰옾 3일 중 2일차, 박지우 종일, 김서연 15:40부터, 이하늘 15:40부터',
     ]);
-    expect(within(findText('이 밖에 종일 4일, 몇 시간 7일 더 볼 수 있어요.')), findsOneWidget);
+    expect(within(findText('종일 4일 · 몇 시간 7일 더')), findsOneWidget);
 
     await tester.tap(within(find.byType(DayRow)).first);
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
     ]);
     expect(days(tester).last, isNot(contains('오프')));
     // The last day of the year, and the evenings after the same duties.
-    expect(within(findText('이 밖에 종일 1일, 몇 시간 6일 더 볼 수 있어요.')), findsOneWidget);
+    expect(within(findText('종일 1일 · 몇 시간 6일 더')), findsOneWidget);
     await closeFriends(tester);
   });
 
@@ -110,10 +110,7 @@ void main() {
     final space = await FriendSpace.open(names: names, ids: 'E E D D D D');
     await show(tester, space);
     expect(within(find.byType(DayRow)), findsNothing);
-    expect(
-      within(findTextContaining('2주 안에 종일 같이 쉬는 날이 아직 없어요.')),
-      findsOneWidget,
-    );
+    expect(within(findTextContaining('2주 안에 종일 같이 쉬는 날 없음')), findsOneWidget);
     await closeFriends(tester);
   });
 
@@ -125,7 +122,7 @@ void main() {
       before: (space) => space.server.connect(space.me, space.meet('정하늘')),
     );
     await show(tester, space);
-    expect(within(findText('아직 보이는 친구 근무가 없어요.')), findsOneWidget);
+    expect(within(findText('아직 보이는 친구 근무 없음')), findsOneWidget);
     await closeFriends(tester);
   });
 
@@ -140,7 +137,7 @@ void main() {
     // The month on screen asks for them itself.
     space.duty.calendar.showDay(dutyDate('2027-01-10'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('1월 근무표 없음'), findsOneWidget);
     expect(within(find.byType(Text)), findsNothing);
     await closeFriends(tester);
   });

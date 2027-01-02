@@ -183,11 +183,9 @@ class _ImportCheckState extends State<ImportCheck> {
       what: _controller.openDay,
       bringUp: _bringUp,
       child: QuestionPage(
-        title: '이렇게 옮길게요',
-        question: '이렇게 옮길게요',
-        note: compares
-            ? '위가 $origin, 아래가 읽은 결과예요. 다르면 눌러서 바꿔요'
-            : '칸을 누르면 바꿀 수 있어요',
+        title: '이렇게 옮길까요?',
+        question: '이렇게 옮길까요?',
+        note: compares ? '위가 $origin, 아래가 읽은 결과예요. 다르면 눌러서 바꿔요' : '칸을 눌러 수정',
         sectionGap: 16,
         controller: _scroll,
         sections: [
@@ -201,9 +199,7 @@ class _ImportCheckState extends State<ImportCheck> {
           if (month.hiddenDays case final hidden
               when hidden.isNotEmpty && month.isMonthSure)
             RecordNote(
-              '사진에 안 나온 '
-              '${DutyWords.dayList(hidden.map(month.dateOf))}은 '
-              '그대로 둬요. 칸을 눌러 채워도 돼요.',
+              '사진에 안 나온 ${DutyWords.dayList(hidden.map(month.dateOf))}은 그대로',
               top: 0,
             ),
           if (import.canFillRest(month))
@@ -231,7 +227,7 @@ class _ImportCheckState extends State<ImportCheck> {
               onChanged: (keeps) => _controller.keepRoster(keeps: keeps),
             )
           else if (change.known > 2 && change.added.isEmpty && open.isEmpty)
-            _Same('${month.month.month}월은 지금 근무표와 같아서 그대로 둬요'),
+            _Same('${month.month.month}월은 지금 근무표와 같음'),
           ImportSigns(
             signs: import.signs,
             title: import.source == ImportSource.phone ? '찾은 제목' : '알아본 표시',
@@ -257,10 +253,7 @@ class _ImportCheckState extends State<ImportCheck> {
                   day: day,
                 )
               : _controller.openCount > 0
-              ? _Note(
-                  '확인할 칸 ${_controller.openCount}개는 그대로 둘게요. '
-                  '나중에 채워도 돼요',
-                )
+              ? _Note('확인할 칸 ${_controller.openCount}개는 비워 두기')
               : const SizedBox(width: double.infinity),
         ),
         // Beside the days it is about.
@@ -327,9 +320,9 @@ class _ImportCheckState extends State<ImportCheck> {
 
   static Widget? _leftOut(DutyImport import) {
     final lines = [
-      if (import.unreadable > 0) '달력을 못 찾은 그림 ${import.unreadable}장은 뺐어요',
-      if (import.blanks > 0) '근무 표시가 없는 그림 ${import.blanks}장은 뺐어요',
-      if (import.doubles > 0) '같은 달이 여러 장이면 더 잘 보이는 그림만 썼어요',
+      if (import.unreadable > 0) '달력을 못 찾은 그림 ${import.unreadable}장 제외',
+      if (import.blanks > 0) '근무 표시가 없는 그림 ${import.blanks}장 제외',
+      if (import.doubles > 0) '같은 달은 더 잘 보이는 그림만 사용',
     ];
     return lines.isEmpty ? null : _Note(lines.join('\n'));
   }
@@ -479,7 +472,7 @@ class MonthHead extends StatelessWidget {
           Wrap(
             children: [
               if (choices != null)
-                _HeadButton(label: '다른 달이에요', isOpen: isOpen, onTap: onOpen),
+                _HeadButton(label: '다른 달', isOpen: isOpen, onTap: onOpen),
               if (other case final other?)
                 _HeadButton(label: other, onTap: onOther),
             ],
@@ -666,7 +659,7 @@ class _Difference extends StatelessWidget {
       spacing: 12,
       children: [
         Text(
-          '지금 근무표와 $count일 달라요',
+          '지금 근무표와 $count일 다름',
           style: TextStyle(
             color: context.colors.text,
             fontSize: 15.5,

@@ -65,7 +65,7 @@ void main() {
     expect(duty.space.openedDay.value, dutyDate('2026-12-30'));
     expect(find.text('12월 30일 (수)'), findsOneWidget);
     expect(find.text('22일 후'), findsOneWidget);
-    expect(findTextContaining('권장 11시간보다 3시간 짧아요'), findsOneWidget);
+    expect(findTextContaining('권장 11시간보다 3시간 짧음'), findsOneWidget);
     // Nothing to write down about a day still ahead.
     expect(find.text('초과 근무'), findsNothing);
     expect(find.text('희망 오프'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1월 1일 (금)'), findsOneWidget);
     expect(find.text('24일 후 · 신정'), findsOneWidget);
-    expect(find.text('아직 비어 있어요'), findsOneWidget);
+    expect(find.text('아직 비어 있음'), findsOneWidget);
     // The calendar behind turned along.
     expect(duty.calendar.currentDate.month, 1);
 
@@ -180,7 +180,7 @@ void main() {
       await pumpDutyPage(tester, const DutyCalendarView());
       await tester.tap(cell('12월 7일'));
       await tester.pumpAndSettle();
-      expect(find.text('불려 나가지 않았으면 대기는 근무로 세지 않아요.'), findsOneWidget);
+      expect(find.text('불려 나간 시간만 근무로 계산'), findsOneWidget);
       await tester.tap(find.text('불려 나갔어요'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
@@ -198,7 +198,7 @@ void main() {
         (start: 21 * 60, end: 23 * 60 + 30),
       ]);
       expect(find.text('21:00–23:30 불려 나감'), findsOneWidget);
-      expect(find.text('2시간 30분 근무로 세요 · 야간 1시간 30분'), findsOneWidget);
+      expect(find.text('2시간 30분 근무 · 야간 1시간 30분'), findsOneWidget);
       await tester.tap(find.byTooltip('21:00–23:30 기록 지우기'));
       await tester.pumpAndSettle();
       expect(
@@ -217,7 +217,7 @@ void main() {
       await tester.tap(cell('12월 9일'));
       await tester.pumpAndSettle();
       expect(find.text('불려 나갔어요'), findsNothing);
-      expect(find.text('불려 나가면 그날 여기서 시간을 적어요.'), findsOneWidget);
+      expect(find.text('불려 나간 시간은 그날 여기에'), findsOneWidget);
     });
   });
 
@@ -259,9 +259,9 @@ void main() {
     final duty = await DutySpaceFixture.open(ids: 'D E');
     await pumpDutyPage(tester, const DutyCalendarView());
     expect(find.text('근무표가 어디에 있나요?'), findsOneWidget);
-    expect(find.text('쓰던 달력 앱에 있어요'), findsOneWidget);
+    expect(find.text('쓰던 달력 앱'), findsOneWidget);
     expect(find.text('1월 희망 오프'), findsNothing);
-    await tapDown(tester, find.text('아직 없어요'));
+    await tapDown(tester, find.text('아직 없음'));
     expect(duty.space.isPainting.value, isTrue);
     duty.space.stopPainting();
     duty.fill('2026-12-03', 'N');
@@ -272,14 +272,14 @@ void main() {
   testWidgets('a month without duties offers to fill it', (tester) async {
     final duty = await DutySpaceFixture.open(first: '2026-11-01', ids: 'D D E');
     await pumpDutyPage(tester, const DutyCalendarView());
-    expect(find.text('12월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('12월 근무표 없음'), findsOneWidget);
     // It has begun: nobody asks for days off in it any more, and it may be in
     // another calendar.
     expect(find.text('희망 오프'), findsNothing);
     expect(find.text('캡처로 옮겨오기'), findsOneWidget);
     await tapDown(tester, find.text('칠해서 채우기'));
     expect(duty.space.isPainting.value, isTrue);
-    expect(find.text('12월 근무표가 아직 없어요'), findsNothing);
+    expect(find.text('12월 근무표 없음'), findsNothing);
   });
 
   testWidgets('days off are asked for before the next month is out', (
@@ -343,13 +343,13 @@ void main() {
     await pumpDutyPage(tester, const DutyCalendarView());
     duty.calendar.showDay(dutyDate('2026-11-10'));
     await tester.pumpAndSettle();
-    expect(find.text('11월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('11월 근무표 없음'), findsOneWidget);
     expect(find.text('1월 근무표'), findsOneWidget);
 
     // There it is the month on screen that is still to be filled.
     duty.calendar.showDay(dutyDate('2027-01-10'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('1월 근무표 없음'), findsOneWidget);
     expect(find.text('1월 근무표'), findsNothing);
 
     duty.fill('2027-01-01', List.filled(31, 'D').join(' '));
@@ -372,7 +372,7 @@ void main() {
     await pumpDutyPage(tester, const DutyCalendarView());
     duty.calendar.showDay(dutyDate('2026-12-10'));
     await tester.pumpAndSettle();
-    expect(find.text('1월 근무표가 아직 없어요'), findsOneWidget);
+    expect(find.text('1월 근무표 없음'), findsOneWidget);
     // One after the other.
     expect(find.text('2월 근무표'), findsNothing);
     await tapDown(tester, find.text('칠해서 채우기'));

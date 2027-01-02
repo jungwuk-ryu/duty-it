@@ -76,7 +76,7 @@ void main() {
     tester,
   ) async {
     await open(tester, const DutyCalendarView());
-    await tapDown(tester, find.text('쓰던 달력 앱에 있어요'));
+    await tapDown(tester, find.text('쓰던 달력 앱'));
     expect(find.byType(DutyImportView), findsOneWidget);
     await read(tester);
     await tester.tap(find.text('30칸 옮기기'));
@@ -101,7 +101,7 @@ void main() {
       const DutyCalendarView(),
       reading: readingOf(_november, _full, unsure: {5, 9}),
     );
-    await tapDown(tester, find.text('쓰던 달력 앱에 있어요'));
+    await tapDown(tester, find.text('쓰던 달력 앱'));
     await read(tester);
     await tester.tap(find.text('28칸 옮기기'));
     await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
       const DutyCalendarView(),
       reading: readingOf(_november, _full, unsure: {5}),
     );
-    await tapDown(tester, find.text('쓰던 달력 앱에 있어요'));
+    await tapDown(tester, find.text('쓰던 달력 앱'));
     await read(tester);
     for (var i = 0; i < 2; i++) {
       await tester.binding.handlePopRoute();
@@ -139,7 +139,7 @@ void main() {
 
   testWidgets('says nothing to somebody who only looked', (tester) async {
     await open(tester, const DutyCalendarView());
-    await tapDown(tester, find.text('쓰던 달력 앱에 있어요'));
+    await tapDown(tester, find.text('쓰던 달력 앱'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(DutyCalendarView), findsOneWidget);
@@ -154,13 +154,13 @@ void main() {
 
     testWidgets('for what is in the phone already', (tester) async {
       await open(tester, const DutyCalendarView());
-      await expectOffered(tester, find.text('폰 캘린더에 적어 뒀어요'));
+      await expectOffered(tester, find.text('폰 캘린더'));
       expect(find.text('캘린더에서 찾기'), findsOneWidget);
     });
 
     testWidgets('for a roster on paper', (tester) async {
       await open(tester, const DutyCalendarView());
-      await expectOffered(tester, find.text('종이나 단톡방에 있어요'));
+      await expectOffered(tester, find.text('종이나 단톡방 사진'));
       expect(find.text('사진 고르기'), findsOneWidget);
     });
 
@@ -234,7 +234,7 @@ void main() {
         ids: 'D D E E O O D D D E N N O O E E E O O D D D N N O O E E D O',
         size: const Size(390, 3000),
       );
-      await expectOffered(tester, findText('지난달까지 채우면 견줄 수 있어요'));
+      await expectOffered(tester, findText('지난달 채우고 비교하기'));
     });
   });
 }

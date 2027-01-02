@@ -109,7 +109,7 @@ void main() {
     // Sunday to Saturday: N N N O O E D.
     expect(onStage('나이트'), findsNWidgets(3));
     expect(onStage('오프'), findsNWidgets(2));
-    expect(findTextContaining('12일치가 ‘듀잇 근무’ 캘린더에'), findsOneWidget);
+    expect(findTextContaining('12일치를 ‘듀잇 근무’ 캘린더에'), findsOneWidget);
     await settle(tester);
 
     await tester.tap(find.text('23–07'));
@@ -122,7 +122,7 @@ void main() {
     await tester.tap(find.text('시간에 맞춰 넣기'));
     await tester.pumpAndSettle();
     expect(onStage('23시'), findsNWidgets(3));
-    expect(findText('출근부터 퇴근까지로 들어가요'), findsOneWidget);
+    expect(findText('출근부터 퇴근까지'), findsOneWidget);
     await settle(tester);
     expect(duty.phone.events, hasLength(9));
 
@@ -163,7 +163,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(findText('이 기기에만 있어요 · 12월에 2개'), findsOneWidget);
+    expect(findText('이 기기에만 있음 · 12월에 2개'), findsOneWidget);
     expect(findText('iCloud · 12월에 1개'), findsOneWidget);
     // Both weeks have it, on each of its days.
     expect(onStage('여행'), findsNWidgets(4));
@@ -207,7 +207,7 @@ void main() {
       },
     );
     // It is the last of them.
-    expect(findText('폰에서는 꺼 둔 캘린더예요 · 12월에 1개'), findsOneWidget);
+    expect(findText('폰에서 꺼 둔 캘린더 · 12월에 1개'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('병동')).dy,
       greaterThan(tester.getTopLeft(find.text('가족')).dy),

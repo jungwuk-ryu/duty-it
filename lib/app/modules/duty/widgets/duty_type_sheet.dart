@@ -111,10 +111,10 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
           ? "처음 보는 글자 '${type.letter}'"
           : type.name,
       note: type == null
-          ? '병동 근무표에 적힌 대로 넣어요'
+          ? '병동 근무표에 적힌 글자 그대로'
           : unexplained
           ? '어떤 근무인지 한 번만 알려주세요'
-          : '고치면 이미 채운 날에도 그대로 바뀌어요',
+          : '이미 채운 날에도 적용',
       applyLabel: type == null ? '추가하기' : '저장하기',
       onApply: _save,
       children: [
@@ -239,7 +239,7 @@ class _DutyTypeSheetState extends State<DutyTypeSheet> {
               _change(() => _draft.countsWholeStandby = whole),
         ),
       );
-      yield const _Note('병원 규정대로 골라요. 불려 나간 시간은 어느 쪽이든 근무로 세요.');
+      yield const _Note('병원 규정대로 선택. 불려 나간 시간은 항상 근무로 계산');
     }
     if (kind == DutyKind.leave) {
       yield const SizedBox(height: 18);
@@ -478,7 +478,7 @@ class _ShelfButton extends StatelessWidget {
           ),
         ),
       ),
-      if (isUsed && !type.archived) const _Note('칠할 때만 빠져요. 이미 채운 날은 그대로예요.'),
+      if (isUsed && !type.archived) const _Note('칠할 때만 제외. 이미 채운 날은 그대로'),
     ],
   );
 }

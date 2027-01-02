@@ -45,22 +45,22 @@ class FirstRosterCard extends StatelessWidget {
       children: [
         RecordLink(
           icon: Icons.photo_library_outlined,
-          title: '쓰던 달력 앱에 있어요',
+          title: '쓰던 달력 앱',
           onTap: () => unawaited(bringInDuties()),
         ),
         RecordLink(
           icon: Icons.edit_calendar_rounded,
-          title: '폰 캘린더에 적어 뒀어요',
+          title: '폰 캘린더',
           onTap: () => unawaited(bringInDuties(source: ImportSource.phone)),
         ),
         RecordLink(
           icon: Icons.document_scanner_outlined,
-          title: '종이나 단톡방에 있어요',
+          title: '종이나 단톡방 사진',
           onTap: () => unawaited(bringInDuties(source: ImportSource.photo)),
         ),
         RecordLink(
           icon: Icons.brush_rounded,
-          title: '아직 없어요',
+          title: '아직 없음',
           onTap: Get.find<DutySpaceController>().startPainting,
         ),
       ],
@@ -80,8 +80,8 @@ class EmptyMonthCard extends StatelessWidget {
     final first = DateTime.utc(month.year, month.month);
     final isAhead = first.isAfter(now);
     return DutyCard(
-      title: '${month.month}월 근무표가 아직 없어요',
-      note: '근무표 사진에서 내 줄만 누르면 한 달이 채워져요',
+      title: '${month.month}월 근무표 없음',
+      note: '근무표 사진 한 장으로 채우기',
       child: MonthFillers(
         isAhead: isAhead,
         onPaint: () => _paint(month),
@@ -173,9 +173,9 @@ class NextMonthCard extends StatelessWidget {
               _ => DutyBadge('D-$left'),
             },
             switch (left) {
-              null => '희망 오프를 표시해 두면 근무표가 나왔을 때 견줘 드려요',
-              < 0 when wishes.isEmpty => '희망 오프 신청이 끝났어요',
-              < 0 => '희망 오프 신청이 끝났어요. 근무표가 나오면 견줘 드려요',
+              null => '근무표가 나오면 희망 오프와 비교',
+              < 0 when wishes.isEmpty => '희망 오프 신청 마감',
+              < 0 => '희망 오프 신청 마감',
               _ => '희망 오프 신청 마감 · ${DutyWords.dateWithWeekday(deadline!)}',
             },
           ),
@@ -350,7 +350,7 @@ class MonthAheadCard extends StatelessWidget {
       value: denied.isNotEmpty
           ? _days(denied)
           : open > 0
-          ? '$open일은 아직 비어 있어요'
+          ? '$open일 비어 있음'
           : '',
     );
   }

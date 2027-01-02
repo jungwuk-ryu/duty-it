@@ -292,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(duty.store.roster.value.wishes, {dutyDate('2027-01-09')});
 
-    expect(findText('정해 두면 며칠 남았는지 보여요'), findsOneWidget);
+    expect(findText('남은 날 표시'), findsOneWidget);
     await tapDown(tester, find.text('신청 마감일'));
     await tester.tap(find.text('20').last);
     await tester.tap(find.text('선택'));
@@ -306,11 +306,11 @@ void main() {
   testWidgets('the way to work tells when to get up and leave', (tester) async {
     final duty = await DutySpaceFixture.open();
     await open(tester, DutyTimingSheet.show);
-    expect(findText('데이 날에는 05:20에 일어나 06:20에 나서요'), findsOneWidget);
+    expect(findText('데이 날 05:20 기상 · 06:20 출발'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.tap(find.byIcon(Icons.remove_rounded).at(1));
     await tester.pumpAndSettle();
-    expect(findText('데이 날에는 05:20에 일어나 06:15에 나서요'), findsOneWidget);
+    expect(findText('데이 날 05:20 기상 · 06:15 출발'), findsOneWidget);
     // Nothing is known until it is said.
     expect(duty.store.timing.value.knowsCommute, isFalse);
     await tester.tap(find.text('이대로 쓰기'));
@@ -381,7 +381,7 @@ void main() {
       await tester.tap(find.text('더는 안 쓰기'));
       await tester.pumpAndSettle();
       expect(duty.store.roster.value.types['sk']!.archived, isTrue);
-      expect(find.text('이제 안 써요'), findsOneWidget);
+      expect(find.text('더는 안 쓰는 근무'), findsOneWidget);
       // The day keeps it.
       expect(duty.dutyOn('2026-12-02'), 'sk');
       await tester.tap(sick);
@@ -397,8 +397,8 @@ void main() {
       final duty = await DutySpaceFixture.open(ids: 'zz9');
       await open(tester, DutyTypesSheet.show, size: const Size(390, 1600));
       expect(find.text('무슨 근무인지 알려주세요'), findsOneWidget);
-      expect(find.text('근무표에 1칸 있어요'), findsOneWidget);
-      await tester.tap(find.text('근무표에 1칸 있어요'));
+      expect(find.text('근무표에 1칸'), findsOneWidget);
+      await tester.tap(find.text('근무표에 1칸'));
       await tester.pumpAndSettle();
       expect(find.text('어떤 근무인지 한 번만 알려주세요'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'M');
@@ -476,7 +476,7 @@ void main() {
     await tester.tap(find.text('점만'));
     await tester.pumpAndSettle();
     expect(duty.store.nameLines.value, 0);
-    expect(findText('점으로만 보여요'), findsOneWidget);
+    expect(findText('점으로만 표시'), findsOneWidget);
     // Whose events they are only matters once there are some.
     expect(duty.calendar.layers.any, isFalse);
     expect(find.text('북마크만 보기'), findsNothing);

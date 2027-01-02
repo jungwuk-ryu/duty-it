@@ -26,7 +26,7 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 List<String> _shifts(WidgetTester tester) {
   final board = find.byType(WardBoard);
   final names = <String, double>{};
-  for (final name in ['데이', '이브닝', '나이트', '쉬어요', '교육']) {
+  for (final name in ['데이', '이브닝', '나이트', '쉬는 사람', '교육']) {
     final title = find.descendant(of: board, matching: find.text(name));
     if (title.evaluate().isNotEmpty) names[name] = tester.getTopLeft(title).dy;
   }
@@ -58,8 +58,8 @@ void main() {
       expect(find.text('친구'), findsOneWidget);
       expect(find.text('72병동'), findsOneWidget);
       expect(find.text('가나대학교병원'), findsOneWidget);
-      expect(findText('10명이 들어왔어요'), findsOneWidget);
-      expect(findText('2명은 아직이에요'), findsOneWidget);
+      expect(findText('10명 참여'), findsOneWidget);
+      expect(findText('2명 남음'), findsOneWidget);
       // There is no group to be made of nobody.
       expect(find.text('그룹'), findsNothing);
       await closeFriends(tester);
@@ -99,7 +99,7 @@ void main() {
       space.line.trouble = 0;
       await space.service.refresh();
       await tester.pumpAndSettle();
-      expect(findText('병동 근무표는 12:00까지 받은 거예요'), findsOneWidget);
+      expect(findText('병동 근무표는 12:00까지 받은 것'), findsOneWidget);
       expect(find.byType(WardBoard), findsOneWidget);
       await closeFriends(tester);
     });
@@ -109,14 +109,14 @@ void main() {
     testWidgets('says who works when, and with whom I do', (tester) async {
       final space = await WardSpace.open();
       await pumpWard(tester, space);
-      expect(find.text('오늘 누가 일해요'), findsOneWidget);
+      expect(find.text('오늘 일하는 사람'), findsOneWidget);
       expect(find.text('12/8 (화)'), findsOneWidget);
-      expect(findText('윤채원 · 배○은님과 함께 나이트예요'), findsOneWidget);
+      expect(findText('윤채원 · 배○은님과 함께 나이트'), findsOneWidget);
       expect(_shifts(tester), [
         '데이: 임은아, 신○진',
         '이브닝: 강예린, 최서진, 이하은',
         '나이트: 나, 윤채원, 배○은',
-        '쉬어요: 박지수, 오지안, 한소희, 정예린',
+        '쉬는 사람: 박지수, 오지안, 한소희, 정예린',
       ]);
       expect(find.text('지금'), findsOneWidget);
       expect(find.text('07–15시 · 2명'), findsOneWidget);
@@ -127,18 +127,18 @@ void main() {
       final space = await WardSpace.open();
       await pumpWard(tester, space);
       await _tap(tester, find.byTooltip('다음 날 보기').first);
-      expect(find.text('내일 누가 일해요'), findsOneWidget);
-      expect(findText('나는 쉬는 날이에요'), findsOneWidget);
+      expect(find.text('내일 일하는 사람'), findsOneWidget);
+      expect(findText('나는 쉬는 날'), findsOneWidget);
       expect(find.text('지금'), findsNothing);
       await _tap(tester, find.byTooltip('다음 날 보기').first);
-      expect(find.text('누가 일해요'), findsOneWidget);
+      expect(find.text('일하는 사람'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         await _tap(tester, find.byTooltip('전날 보기'));
       }
-      expect(find.text('누가 일했어요'), findsOneWidget);
+      expect(find.text('일한 사람'), findsOneWidget);
       expect(find.text('12/7 (월)'), findsOneWidget);
       await _tap(tester, find.byTooltip('다음 날 보기').first);
-      expect(find.text('오늘 누가 일해요'), findsOneWidget);
+      expect(find.text('오늘 일하는 사람'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -148,8 +148,8 @@ void main() {
       space.duty.store.setDuties({dutyDate('2026-12-08'): 'sk'});
       await tester.pumpAndSettle();
       // The others learn no more than that I am off.
-      expect(_shifts(tester).last, '쉬어요: 나, 박지수, 오지안, 한소희, 정예린');
-      expect(findText('나는 쉬는 날이에요'), findsOneWidget);
+      expect(_shifts(tester).last, '쉬는 사람: 나, 박지수, 오지안, 한소희, 정예린');
+      expect(findText('나는 쉬는 날'), findsOneWidget);
       expect(find.text('병가'), findsNothing);
       await closeFriends(tester);
     });
@@ -159,9 +159,9 @@ void main() {
     ) async {
       final space = await WardSpace.open(now: '2026-12-09 03:00');
       await pumpWard(tester, space);
-      expect(find.text('지금 누가 일해요'), findsOneWidget);
+      expect(find.text('지금 일하는 사람'), findsOneWidget);
       expect(find.text('12/8 (화)'), findsOneWidget);
-      expect(findText('윤채원 · 배○은님과 함께 나이트예요'), findsOneWidget);
+      expect(findText('윤채원 · 배○은님과 함께 나이트'), findsOneWidget);
       expect(find.text('지금'), findsOneWidget);
       await closeFriends(tester);
     });
@@ -192,11 +192,11 @@ void main() {
       expect(find.byType(RosterName), findsNWidgets(12));
       expect(find.bySemanticsLabel('나, 12월 8일 나이트'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('배○은, 아직 안 들어왔어요, 12월 8일 나이트'),
+        find.bySemanticsLabel('배○은, 아직 안 들어옴, 12월 8일 나이트'),
         findsNWidgets(1),
       );
       expect(findText('12월 8일에 박지수님이 올렸어요'), findsOneWidget);
-      expect(findTextContaining('이름을 가린 사람은 아직 안 들어왔어요'), findsOneWidget);
+      expect(findTextContaining('이름이 가려진 사람은 아직 안 들어온 사람'), findsOneWidget);
       final table = tester.state<RosterTableState>(find.byType(RosterTable));
       expect(table.widget.firstDay, 7);
 
@@ -287,7 +287,7 @@ void main() {
       );
       await pumpWard(tester, space);
       expect(find.text('사진으로 올리기'), findsNothing);
-      expect(findTextContaining('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
+      expect(findTextContaining('강예린님이나 담당자가 올려요'), findsOneWidget);
       expect(find.byTooltip('12월 근무표 바꾸기'), findsNothing);
       await closeFriends(tester);
     });
@@ -329,10 +329,10 @@ void main() {
           ),
         ],
       );
-      expect(findText('아직 나 혼자예요'), findsOneWidget);
-      expect(findText('같이 일하는 사람을 불러 보세요'), findsOneWidget);
+      expect(findText('아직 나 혼자'), findsOneWidget);
+      expect(findText('같이 일하는 사람 초대하기'), findsOneWidget);
       expect(find.byType(WardBoard), findsNothing);
-      expect(find.text('아직 보이는 근무가 없어요'), findsOneWidget);
+      expect(find.text('아직 보이는 근무 없음'), findsOneWidget);
       await _tap(tester, find.text('근무표 올리기'));
       expect(find.text('올리기 화면'), findsOneWidget);
 
@@ -355,7 +355,7 @@ void main() {
       );
       await pumpWard(tester, space);
       expect(find.text('근무표 올리기'), findsNothing);
-      expect(findTextContaining('강예린님이나 맡은 사람이 올리면 여기에 나와요'), findsOneWidget);
+      expect(findTextContaining('강예린님이나 담당자가 올려요'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -365,11 +365,11 @@ void main() {
         before: (space) => space.people['강예린']!.works('2026-12-08', 'N N O O'),
       );
       await pumpWard(tester, space);
-      expect(find.text('아직 보이는 근무가 없어요'), findsNothing);
+      expect(find.text('아직 보이는 근무 없음'), findsNothing);
       expect(_shifts(tester), contains('나이트: 나, 강예린'));
       // Whether anybody else is there nobody knows.
       expect(findTextContaining('혼자'), findsNothing);
-      expect(findText('8명은 이날 근무가 아직 없어요.'), findsOneWidget);
+      expect(findText('8명은 이날 근무 없음'), findsOneWidget);
       expect(findText('12월 근무표는 아직 안 올라왔어요'), findsOneWidget);
       await closeFriends(tester);
     });
@@ -420,8 +420,8 @@ void main() {
 
     testWidgets('are told, and one is taken over', (tester) async {
       final space = await open(tester);
-      expect(find.text('근무표와 다른 날이 2일 있어요'), findsOneWidget);
-      expect(findText('12월 10, 12일은 내 달력에 적힌 그대로 뒀어요.'), findsOneWidget);
+      expect(find.text('근무표와 다른 날 2일'), findsOneWidget);
+      expect(findText('12월 10, 12일 · 내 달력 그대로'), findsOneWidget);
       await _tap(tester, find.text('견줘 보기'));
       expect(find.text('데이 → 오프'), findsOneWidget);
       expect(find.text('이브닝 → 데이'), findsOneWidget);
@@ -461,7 +461,7 @@ void main() {
     );
     await pumpWard(tester, space);
     expect(find.text('근무표에서 내 이름을 못 찾았어요'), findsOneWidget);
-    expect(findTextContaining('‘김하란’으로 들어와 있어요'), findsOneWidget);
+    expect(findTextContaining('지금 이름은 ‘김하란’'), findsOneWidget);
     await _tap(tester, find.text('이름 고치기'));
     await tester.enterText(find.byType(TextField), '김하린');
     await tester.pumpAndSettle();
@@ -492,12 +492,12 @@ void main() {
     testWidgets('comes in on my word', (tester) async {
       final space = await open(tester, isInvited: false);
       expect(findText('배나은님이 72병동에 들어오고 싶어 해요'), findsOneWidget);
-      expect(findText('근무표에 있는 이름이에요'), findsOneWidget);
-      expect(findText('초대 없이 병동 이름으로 찾아왔어요'), findsOneWidget);
+      expect(findText('근무표에 있는 이름'), findsOneWidget);
+      expect(findText('초대 없이 찾아온 사람'), findsOneWidget);
       await _tap(tester, find.text('들어오게 하기'));
       expect(findText('배나은님이 72병동에 들어왔어요'), findsOneWidget);
       expect(find.text('72병동 11'), findsOneWidget);
-      expect(findText('1명은 아직이에요'), findsOneWidget);
+      expect(findText('1명 남음'), findsOneWidget);
       expect(space.ward.memberOf(space.people['배나은']!.id), isNotNull);
       expect(find.text('들어오게 하기'), findsNothing);
       await closeFriends(tester);
@@ -546,7 +546,7 @@ void main() {
       await _tap(tester, find.text('그룹'));
       expect(find.text('새 그룹'), findsOneWidget);
       await _tap(tester, find.text('병동 초대 코드 넣기'));
-      expect(find.text('병동에서 받은 여섯 글자를 넣어요'), findsOneWidget);
+      expect(find.text('병동에서 받은 여섯 글자'), findsOneWidget);
       await closeFriends(tester);
     });
 
@@ -556,7 +556,7 @@ void main() {
         before: (space) => space.wards.ask(space.ward, space.me),
       );
       await pumpWard(tester, space, opensWard: false);
-      expect(find.text('72병동에서 확인하고 있어요'), findsOneWidget);
+      expect(find.text('72병동에서 확인 중'), findsOneWidget);
       expect(findText('가나대학교병원 · 강예린님이 확인하면 알려드려요.'), findsOneWidget);
       await _tap(tester, find.text('요청 거두기'));
       expect(space.ward.requests, isEmpty);

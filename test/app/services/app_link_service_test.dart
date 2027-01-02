@@ -397,7 +397,7 @@ void main() {
         await open(tester, const WardLink());
         expect(space.duty.tabs.opened, [MainViewController.dutyFriends]);
         expect(find.byType(WardPage), findsOneWidget);
-        expect(find.text('오늘 누가 일해요').hitTestable(), findsOneWidget);
+        expect(find.text('오늘 일하는 사람').hitTestable(), findsOneWidget);
         expect(month('12월 근무표'), findsNothing);
         await closeFriends(tester);
       });

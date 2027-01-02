@@ -94,7 +94,7 @@ class _WardNameSheetState extends State<WardNameSheet> {
     final me = _keeper.ward?.me;
     return ConditionSheet(
       title: '병동에서 쓰는 내 이름',
-      note: _hasRosters ? '근무표와 같은 이름이면 내 근무가 채워져요' : null,
+      note: _hasRosters ? '근무표와 같은 이름이면 자동으로 채움' : null,
       applyLabel: _isMissing ? '그래도 바꾸기' : '저장',
       canApply: name.isNotEmpty && name != me?.name,
       isBusy: _isBusy,
@@ -104,7 +104,7 @@ class _WardNameSheetState extends State<WardNameSheet> {
         if (_problem case final problem?)
           Semantics(liveRegion: true, child: RecordNote(problem)),
         if (me?.isInRoster ?? false)
-          RecordNote('‘${me!.name}’ 이름으로 채운 근무는 달력에서 빠져요'),
+          RecordNote('‘${me!.name}’ 이름으로 채운 근무는 달력에서 사라져요'),
         const SizedBox(height: 8),
       ],
     );

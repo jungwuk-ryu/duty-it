@@ -38,7 +38,7 @@ class WardPill extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: isMissing ? '$name, 아직 안 들어왔어요' : name,
+      label: isMissing ? '$name, 아직 안 들어옴' : name,
       hint: onTap == null ? null : hint,
       excludeSemantics: true,
       onTap: onTap,

@@ -282,7 +282,7 @@ class _DutyDaySheetState extends State<DutyDaySheet> {
   }
 
   static String _noteOf(WakeAlarm alarm) {
-    if (alarm.isSkipped) return '이번만 꺼 뒀어요';
+    if (alarm.isSkipped) return '이번만 끔';
     final hard = [?alarm.hard?.words, ?alarm.mission?.label];
     if (hard.isNotEmpty) return hard.join(' · ');
     final shift = alarm.shift;
@@ -361,7 +361,7 @@ class _DutyLine extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                type?.name ?? '아직 비어 있어요',
+                type?.name ?? '아직 비어 있음',
                 style: TextStyle(
                   color: colors.text,
                   fontSize: 18,
@@ -601,10 +601,10 @@ class _WishRow extends StatelessWidget {
         icon: wished ? Icons.favorite_rounded : Icons.favorite_border_rounded,
         title: '희망 오프',
         note: switch (type) {
-          _ when !wished => '쉬고 싶은 날로 표시해요',
-          null => '근무표가 나오면 견줘 드려요',
-          DutyType(isOff: true) => '원하던 대로 쉬어요',
-          _ => '이번엔 반영되지 않았어요',
+          _ when !wished => '쉬고 싶은 날로 표시',
+          null => '근무표가 나오면 비교',
+          DutyType(isOff: true) => '희망대로 오프',
+          _ => '이번엔 미반영',
         },
         isOn: wished,
         onTap: onTap,

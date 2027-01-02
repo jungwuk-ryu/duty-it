@@ -90,7 +90,7 @@ class _GroupPickSheetState extends State<GroupPickSheet> {
       title: only == null
           ? '${widget.ids.length}명을 어디에 넣을까요?'
           : '${only.name}님의 그룹',
-      note: '여러 그룹에 넣을 수 있어요',
+      note: '여러 그룹 선택 가능',
       applyLabel: '저장',
       canApply: _changes.isNotEmpty,
       isBusy: _isBusy,
@@ -103,7 +103,7 @@ class _GroupPickSheetState extends State<GroupPickSheet> {
             note: [
               '${group.friendIds.length}명',
               if (_partOf(group) case final count when count > 0)
-                '$count명은 이미 있어요',
+                '$count명은 이미 있음',
             ].join(' · '),
             isChecked: _isIn(group),
             onTap: () => _toggle(group),

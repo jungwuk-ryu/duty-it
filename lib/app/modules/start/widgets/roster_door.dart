@@ -59,7 +59,7 @@ class RosterDoor extends StatelessWidget {
             children: [
               Semantics(
                 button: true,
-                label: '병원에서 일해요, 근무표',
+                label: '병원 근무, 근무표',
                 excludeSemantics: true,
                 onTap: onOpen,
                 child: Pressable(
@@ -70,7 +70,7 @@ class RosterDoor extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '병원에서 일해요',
+                          '병원 근무 중',
                           style: TextStyle(
                             color: ink.withValues(alpha: .84),
                             fontSize: 14,
@@ -141,7 +141,7 @@ class RosterDoor extends StatelessWidget {
     );
   }
 
-  static const _hint = '오늘 근무를 누르면 바로 시작해요';
+  static const _hint = '오늘 근무를 눌러 시작';
   static const _gap = 8.0;
 
   Widget _row(List<DutyType> types) => IntrinsicHeight(

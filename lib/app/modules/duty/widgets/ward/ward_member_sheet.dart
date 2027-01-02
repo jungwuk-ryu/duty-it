@@ -97,9 +97,9 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
         leading: FriendFace(name: member.name, size: 48),
         title: member.name,
         note: member.isOwner
-            ? '병동을 맡고 있어요'
+            ? '병동 담당'
             : member.isUploader && !ward.isOpenToUploads
-            ? '근무표를 올려 주는 사람이에요'
+            ? '근무표 담당'
             : null,
         children: [
           PersonMonths(
@@ -108,7 +108,6 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
             together: together,
             emptyOf: (month) => TimeTogetherCard(
               title: '${month.month}월 근무를 아직 몰라요',
-              note: '근무표가 올라오면 여기에 나와요',
               isFound: false,
             ),
           ),
@@ -127,7 +126,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
                   SettingsToggleTile(
                     icon: Icons.photo_camera_outlined,
                     title: '근무표 올리기 맡기기',
-                    subtitle: '나 대신 올릴 수 있어요',
+                    subtitle: '나 대신 업로드 가능',
                     checked: member.isUploader,
                     onToggle: () async {
                       final result = await _keeper.setUploader(
@@ -171,8 +170,8 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
     if (member.friendId case final friendId?) {
       return SettingsTile(
         icon: Icons.how_to_reg_outlined,
-        title: '내 친구예요',
-        subtitle: '약속을 잡고 달력에 겹쳐 볼 수 있어요',
+        title: '내 친구',
+        subtitle: '약속 잡기 · 달력에 겹쳐 보기',
         trailing: const SettingsChevron(),
         onTap: () => unawaited(FriendSheet.show(context, friendId)),
       );
@@ -181,7 +180,7 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
       return SettingsTile(
         icon: Icons.schedule_send_outlined,
         title: '친구 요청을 보냈어요',
-        subtitle: '누르면 요청을 거둬요',
+        subtitle: '누르면 요청 취소',
         onTap: () => unawaited(_takeBack(member)),
       );
     }
@@ -190,8 +189,8 @@ class _WardMemberSheetState extends State<WardMemberSheet> {
       icon: Icons.person_add_alt_outlined,
       title: '친구 되기',
       subtitle: profile == null || profile.isChosen
-          ? '약속을 잡고 달력에 겹쳐 볼 수 있어요'
-          : '‘${_keeper.ward!.me.name}’ 이름으로 요청해요',
+          ? '약속 잡기 · 달력에 겹쳐 보기'
+          : '‘${_keeper.ward!.me.name}’ 이름으로 요청',
       enabled: !_isBusy,
       onTap: () => unawaited(_befriend(member)),
     );

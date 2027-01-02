@@ -157,10 +157,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
       roster: _store.roster.value,
       rosters: const {},
     ),
-    title: '친구와 같이 쉬는 날을 찾아보세요',
-    note:
-        '서로의 근무를 주고받고 누구에게 보일지는 계정으로 정해요. '
-        '내 근무표는 로그인해도 그대로예요.',
+    title: '친구와 같이 쉬는 날 찾기',
+    note: '근무를 주고받으려면 계정이 필요해요. 내 근무표는 그대로예요.',
     action: '로그인하기',
     onAction: () => unawaited(Get.toNamed<void>(Routes.LOGIN)),
   );
@@ -242,8 +240,8 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
           avoidFold: false,
           child: FirstFriend(
             together: together,
-            title: isWaited ? '친구가 되면 같이 쉬는 날이 보여요' : '첫 친구를 불러 볼까요?',
-            note: '서로 근무와 쉬는 날만 보이고, 개인 일정은 보이지 않아요.',
+            title: isWaited ? '친구와 같이 쉬는 날' : '첫 친구를 불러 볼까요?',
+            note: '근무와 쉬는 날만 공개. 개인 일정은 비공개',
             action: '친구 추가',
             onAction: () => unawaited(AddFriendSheet.show(context)),
           ),
@@ -251,7 +249,7 @@ class _DutyFriendsViewState extends State<DutyFriendsView> {
         if (book.requests.sent case final sent when sent.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: RecordNote('${sent.length}명의 답을 기다리고 있어요.', top: 12),
+            child: RecordNote('${sent.length}명의 답 기다리는 중', top: 12),
           ),
       ] else if (scope.groupId case final id?)
         _GroupHead(book.group(id)!, count: friends.length),
@@ -467,10 +465,7 @@ class _GroupHead extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RecordNote(
-          count == 0 ? '아직 아무도 없어요. 친구를 넣어 보세요.' : '$count명 · 그룹 이름은 나만 봐요',
-          top: 0,
-        ),
+        RecordNote(count == 0 ? '아직 아무도 없음' : '$count명 · 나만 보는 그룹', top: 0),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -523,8 +518,7 @@ class _Behind extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: RecordNote(
-              '$what ${isToday ? '' : '${DutyWords.date(time)} '}'
-              '${DutyWords.clockOf(time)}까지 받은 거예요',
+              '$what ${isToday ? '' : '${DutyWords.date(time)} '}${DutyWords.clockOf(time)}까지 받은 것',
               top: 0,
             ),
           ),

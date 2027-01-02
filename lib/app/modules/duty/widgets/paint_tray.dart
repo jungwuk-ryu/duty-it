@@ -33,7 +33,7 @@ class PaintTray extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '칸을 누르거나 쓸어서 칠해요',
+                        '칸을 누르거나 쓸어서 칠하기',
                         style: TextStyle(
                           color: colors.secondaryText,
                           fontSize: 14,

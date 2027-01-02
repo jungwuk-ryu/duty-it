@@ -124,23 +124,20 @@ class _UploadCheckState extends State<UploadCheck> {
       what: _controller.openCell,
       bringUp: _bringUp,
       child: QuestionPage(
-        title: '이렇게 올릴게요',
-        question: '이렇게 올릴게요',
-        note: '칸을 누르면 바꿀 수 있어요',
+        title: '이렇게 올릴까요?',
+        question: '이렇게 올릴까요?',
+        note: '칸을 눌러 수정',
         sectionGap: 16,
         controller: _scroll,
         sections: [
           ...above,
           if (hidden.isEmpty && draft.cutCells > 0)
-            RecordNote(
-              '사진에서 잘린 ${draft.cutCells}칸은 비워 둬요. 칸을 눌러 채워도 돼요.',
-              top: 0,
-            ),
+            RecordNote('사진에서 잘린 ${draft.cutCells}칸은 비워 둠', top: 0),
           if (hidden.isNotEmpty)
             RecordNote(
               '사진에 안 나온 '
               '${DutyWords.dayList(hidden.map((day) => _dateOf(shown, day)))}은 '
-              '비워 둬요. 칸을 눌러 채워도 돼요.',
+              '비워 둠',
               top: 0,
             ),
           if (draft.canFillRest)
@@ -172,11 +169,7 @@ class _UploadCheckState extends State<UploadCheck> {
             used: _controller.usedTypeIds,
             onAnswer: _controller.answer,
           ),
-          const RecordNote(
-            '올리면 병동 사람 모두에게 보이고, 들어온 사람은 달력도 채워져요. '
-            '아직 안 들어온 사람은 이름을 가려서 보여줘요.',
-            top: 0,
-          ),
+          const RecordNote('병동 사람 모두에게 공개돼요. 아직 안 들어온 사람의 이름은 가려요.', top: 0),
         ],
         outcome: AppAnimatedSize(
           alignment: Alignment.bottomCenter,
@@ -188,7 +181,7 @@ class _UploadCheckState extends State<UploadCheck> {
                   cell: cell,
                 )
               : open.isNotEmpty
-              ? RecordNote('확인할 칸 ${open.length}개는 비워 두고 올려요.', top: 0)
+              ? RecordNote('확인할 칸 ${open.length}개는 비워 둠', top: 0)
               : const SizedBox(width: double.infinity),
         ),
         // Beside the days it is about.
@@ -412,23 +405,23 @@ class _CellCard extends StatelessWidget {
 
   /// Why it is as it is.
   String get _reason {
-    if (_draft.isCorrected(cell)) return '직접 골랐어요';
-    if (!_draft.isShown(cell)) return '사진에 안 나온 날이에요';
+    if (_draft.isCorrected(cell)) return '직접 고름';
+    if (!_draft.isShown(cell)) return '사진에 안 나온 날';
     switch (_draft.doubtAt(cell)) {
       case CellDoubt.unclear:
         final guess = controller.roster.types[_draft.guessAt(cell)];
-        return guess == null ? '이 칸은 잘 안 보여요' : '${guess.name}처럼 보이는데 확실하지 않아요';
+        return guess == null ? '잘 안 보이는 칸' : '${guess.name}일 수도 있음';
       case CellDoubt.unknown:
         return '한 칸에만 있는 표시예요. 어떤 근무예요?';
       case CellDoubt.bare:
-        return '이 칸만 표시가 안 보여요';
+        return '이 칸만 표시 없음';
       case null:
     }
     final sign = _draft.signAt(cell);
     if (sign == null) {
-      return _draft.fillsRest ? '표시가 없어서 오프로 채워요' : '표시가 없는 칸이에요';
+      return _draft.fillsRest ? '표시가 없어 오프로 채움' : '표시 없는 칸';
     }
-    return sign.answer == const SignAnswer.none() ? '근무가 아닌 표시예요' : '이렇게 읽었어요';
+    return sign.answer == const SignAnswer.none() ? '근무가 아닌 표시' : '읽은 결과';
   }
 }
 

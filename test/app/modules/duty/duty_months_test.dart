@@ -256,13 +256,13 @@ void main() {
     await pumpDutyPage(tester, const DutyCalendarView());
     CalendarLayersSheet.show(tester.element(find.byType(DutyMonths)));
     await tester.pumpAndSettle();
-    expect(findText('달력을 두 손가락으로 벌려도 늘어나요'), findsOneWidget);
+    expect(findText('달력을 두 손가락으로 벌려도 확대'), findsOneWidget);
     await tester.tap(find.text('세 줄'));
     await tester.pumpAndSettle();
     expect(metrics(tester).lines, 3);
     // Nothing was touched that would have to stay in its place.
     expect(offset(tester), 0);
-    expect(findText('달력을 두 손가락으로 모아도 줄어들어요'), findsOneWidget);
+    expect(findText('달력을 두 손가락으로 모아도 축소'), findsOneWidget);
   });
 
   testWidgets('grows on its own where things may move', (tester) async {

@@ -139,9 +139,9 @@ class _DutyRecordsViewState extends State<DutyRecordsView> {
             padding: const EdgeInsets.only(top: 8),
             child: DutyCard(
               title: summary.isEmpty
-                  ? '${month.month}월 근무표가 아직 없어요'
-                  : '${month.month}월은 아직 ${summary.knownDays}일만 채웠어요',
-              note: '근무표를 넣으면 한 달 리듬과 쉬는 날, 회복 시간을 돌아볼 수 있어요',
+                  ? '${month.month}월 근무표 없음'
+                  : '${month.month}월은 아직 ${summary.knownDays}일만 채움',
+              note: '한 달 리듬 · 쉬는 날 · 회복 시간',
               child: MonthFillers(
                 isAhead: month.isAfter(today),
                 onPaint: _fill,
