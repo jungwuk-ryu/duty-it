@@ -1,4 +1,4 @@
-package com.dutyit.duty_it.app
+package com.dutyit.app
 
 import android.content.ContentValues
 import android.content.Context
