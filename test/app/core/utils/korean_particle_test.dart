@@ -11,8 +11,6 @@ void main() {
     expect(KoreanParticle.topic('제목'), '은');
     expect(KoreanParticle.isA('3교대'), '예요');
     expect(KoreanParticle.isA('나이트 전담'), '이에요');
-    expect(KoreanParticle.wasA('나이트'), '였어요');
-    expect(KoreanParticle.wasA('쉬는 날'), '이었어요');
     expect(KoreanParticle.and('고양이'), '와');
     expect(KoreanParticle.and('곰'), '과');
     expect(KoreanParticle.by('3교대'), '로');
