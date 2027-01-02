@@ -140,7 +140,7 @@ class _Items extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final chosen = decor.itemOn(day);
-    final offered = DecorIdeas.offered(ideas).take(_offered).toList();
+    final offered = DecorIdeas.offered(ideas, day).take(_offered).toList();
     final newest = decor.decor.own.values
         .where((item) => item.picture != null)
         .firstOrNull;

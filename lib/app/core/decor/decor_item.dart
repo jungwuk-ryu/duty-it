@@ -9,12 +9,37 @@ enum DecorPack {
   own('내 스티커', '내 스티커'),
   basic('콩이 기본', '콩이 기본'),
   winter('겨울 스티커', '겨울'),
-  nursing('간호 생활', '간호 생활');
+  nursing('간호 생활', '간호 생활'),
+  spring('봄 스티커', '봄'),
+  summer('여름 스티커', '여름'),
+  autumn('가을 스티커', '가을');
 
   const DecorPack(this.label, this.shortLabel);
 
   final String label;
   final String shortLabel;
+
+  static DecorPack seasonOf(DateTime day) => switch (day.month) {
+    3 || 4 || 5 => spring,
+    6 || 7 || 8 => summer,
+    9 || 10 || 11 => autumn,
+    _ => winter,
+  };
+
+  /// All of them, as they are laid out for [day]: its own season goes before
+  /// the others, which follow as the year does.
+  static List<DecorPack> on(DateTime day) {
+    const seasons = [spring, summer, autumn, winter];
+    final at = seasons.indexOf(seasonOf(day));
+    return [
+      own,
+      basic,
+      seasons[at],
+      nursing,
+      for (var i = 1; i < seasons.length; i++)
+        seasons[(at + i) % seasons.length],
+    ];
+  }
 }
 
 /// What a living item is up to on the day it stands on.
@@ -263,6 +288,153 @@ sealed class DecorItem {
     DecorShape(1.753, 1.774, .486, .651),
   );
 
+  static const springKong = PackItem._(
+    'bloomkong',
+    '봄 콩이',
+    DecorPack.spring,
+    DecorShape(1.747, 1.726, .494, .464),
+  );
+  static const cherryBlossom = PackItem._(
+    'cherry',
+    '벚꽃',
+    DecorPack.spring,
+    DecorShape(1.591, 1.654, .19, .157),
+  );
+  static const tulip = PackItem._(
+    'tulip',
+    '튤립',
+    DecorPack.spring,
+    DecorShape(1.394, 1.872, .493, .463),
+  );
+  static const butterfly = PackItem._(
+    'butterfly',
+    '나비',
+    DecorPack.spring,
+    DecorShape(1.83, 1.362, .5, .682),
+  );
+  static const strawberry = PackItem._(
+    'berry',
+    '딸기',
+    DecorPack.spring,
+    DecorShape(1.466, 1.778, .489, .411),
+  );
+  static const picnicBasket = PackItem._(
+    'picnic',
+    '소풍 바구니',
+    DecorPack.spring,
+    DecorShape(1.633, 1.612, .49, .777),
+  );
+  static const sprout = PackItem._(
+    'sprout',
+    '새싹',
+    DecorPack.spring,
+    DecorShape(1.414, 1.851, .489, .654),
+  );
+  static const chick = PackItem._(
+    'chick',
+    '병아리',
+    DecorPack.spring,
+    DecorShape(1.685, 1.56, .497, .512),
+  );
+
+  static const summerKong = PackItem._(
+    'tubekong',
+    '여름 콩이',
+    DecorPack.summer,
+    DecorShape(1.747, 1.997, .506, .452),
+  );
+  static const watermelon = PackItem._(
+    'melon',
+    '수박',
+    DecorPack.summer,
+    DecorShape(1.591, 1.643, .493, .725),
+  );
+  static const icePop = PackItem._(
+    'icepop',
+    '아이스바',
+    DecorPack.summer,
+    DecorShape(1.196, 1.945, .5, .27),
+  );
+  static const sunflower = PackItem._(
+    'sunflower',
+    '해바라기',
+    DecorPack.summer,
+    DecorShape(1.404, 1.862, .496, .104),
+  );
+  static const parasol = PackItem._(
+    'parasol',
+    '파라솔',
+    DecorPack.summer,
+    DecorShape(1.57, 1.664, .513, .563),
+  );
+  static const fan = PackItem._(
+    'fan',
+    '선풍기',
+    DecorPack.summer,
+    DecorShape(1.414, 1.862, .496, .713),
+  );
+  static const shell = PackItem._(
+    'shell',
+    '조개',
+    DecorPack.summer,
+    DecorShape(1.633, 1.602, .478, .561),
+  );
+  static const umbrella = PackItem._(
+    'umbrella',
+    '우산',
+    DecorPack.summer,
+    DecorShape(1.602, 1.633, .435, .234),
+  );
+
+  static const autumnKong = PackItem._(
+    'scarfkong',
+    '가을 콩이',
+    DecorPack.autumn,
+    DecorShape(1.747, 1.955, .533, .435),
+  );
+  static const mapleLeaf = PackItem._(
+    'maple',
+    '단풍잎',
+    DecorPack.autumn,
+    DecorShape(1.612, 1.622, .397, .11),
+  );
+  static const acorn = PackItem._(
+    'acorn',
+    '도토리',
+    DecorPack.autumn,
+    DecorShape(1.446, 1.82, .399, .424),
+  );
+  static const persimmon = PackItem._(
+    'persimmon',
+    '감',
+    DecorPack.autumn,
+    DecorShape(1.737, 1.508, .497, .587),
+  );
+  static const pumpkin = PackItem._(
+    'pumpkin',
+    '호박',
+    DecorPack.autumn,
+    DecorShape(1.664, 1.581, .503, .606),
+  );
+  static const sweetPotato = PackItem._(
+    'yam',
+    '군고구마',
+    DecorPack.autumn,
+    DecorShape(1.456, 1.799, .361, .607),
+  );
+  static const mushroom = PackItem._(
+    'mushroom',
+    '버섯',
+    DecorPack.autumn,
+    DecorShape(1.633, 1.612, .468, .465),
+  );
+  static const songpyeon = PackItem._(
+    'songpyeon',
+    '송편',
+    DecorPack.autumn,
+    DecorShape(1.83, 1.373, .497, .574),
+  );
+
   static const all = [
     kong,
     heart,
@@ -292,6 +464,30 @@ sealed class DecorItem {
     vitamins,
     donut,
     home,
+    springKong,
+    cherryBlossom,
+    tulip,
+    butterfly,
+    strawberry,
+    picnicBasket,
+    sprout,
+    chick,
+    summerKong,
+    watermelon,
+    icePop,
+    sunflower,
+    parasol,
+    fan,
+    shell,
+    umbrella,
+    autumnKong,
+    mapleLeaf,
+    acorn,
+    persimmon,
+    pumpkin,
+    sweetPotato,
+    mushroom,
+    songpyeon,
   ];
 
   /// Not for a day: what lies on the diary while nobody can read it, and once

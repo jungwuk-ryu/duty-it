@@ -62,7 +62,7 @@ class ItemTray extends StatelessWidget {
         ? const <DecorItem>[]
         : decor.decor.itemsIn(pack);
     final packs = [
-      for (final pack in DecorPack.values)
+      for (final pack in DecorPack.on(day))
         if (pack != DecorPack.own || offersOwn) pack,
     ];
     Widget cells(DecorPack pack, List<DecorItem> items) {
@@ -248,7 +248,10 @@ class OfferedItems extends StatelessWidget {
       children: [
         if (leadsOn)
           MakeItemCell(onTap: () => unawaited(makeItemForCalendar())),
-        for (final item in DecorIdeas.offered(decor.ideas.on(decor.day)))
+        for (final item in DecorIdeas.offered(
+          decor.ideas.on(decor.day),
+          decor.day,
+        ))
           _pick(decor, item),
       ],
     ),

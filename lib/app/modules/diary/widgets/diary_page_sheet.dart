@@ -212,7 +212,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
             children: [
               if (DecorController.current?.offersOwnItems ?? false)
                 MakeItemCell(onTap: () => unawaited(_makeItem())),
-              for (final each in _items(own ?? const []))
+              for (final each in _items(own ?? const [], _at.day))
                 ItemCell(
                   each,
                   pose: pose,
@@ -330,7 +330,7 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
 
   /// What there is to stand on a page: what everybody likes, one's own, and
   /// what goes with the work and the season.
-  static Iterable<DecorItem> _items(Iterable<DecorItem> own) => {
+  static Iterable<DecorItem> _items(Iterable<DecorItem> own, DateTime day) => {
     DecorItem.kong,
     DecorItem.heart,
     DecorItem.star,
@@ -338,8 +338,9 @@ class _DiaryPageSheetState extends State<DiaryPageSheet> {
     DecorItem.coffee,
     DecorItem.book,
     ...own,
-    ...DecorItem.of(DecorPack.nursing),
-    ...DecorItem.of(DecorPack.winter),
+    for (final pack in DecorPack.on(day))
+      if (pack != DecorPack.own && pack != DecorPack.basic)
+        ...DecorItem.of(pack),
   };
 }
 

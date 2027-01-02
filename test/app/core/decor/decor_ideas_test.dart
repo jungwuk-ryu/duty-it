@@ -89,8 +89,9 @@ void main() {
     });
 
     test('are filled up with what is used most', () {
-      final ideas = _ideas(roster: _roster).on(dutyDate('2026-12-10'));
-      expect(DecorIdeas.offered(ideas).map((item) => item.name), [
+      final day = dutyDate('2026-12-10');
+      final ideas = _ideas(roster: _roster).on(day);
+      expect(DecorIdeas.offered(ideas, day).map((item) => item.name), [
         '꿀잠 달',
         '여행 가방',
         '콩이',
@@ -98,9 +99,38 @@ void main() {
         '별',
         '커피',
         '케이크',
+        '눈사람',
+        '코코아',
       ]);
       expect(DecorIdeas.reasonsOf(ideas), '나이트 회복일 · 4연오프 시작');
       expect(DecorIdeas.reasonsOf(const []), isNull);
+    });
+
+    test('and with the season', () {
+      List<String> offered(String day) => [
+        for (final item in DecorIdeas.offered(const [], dutyDate(day)).skip(6))
+          item.name,
+      ];
+      expect(offered('2027-04-03'), ['봄 콩이', '벚꽃', '튤립']);
+      expect(offered('2027-07-03'), ['여름 콩이', '수박', '아이스바']);
+      expect(offered('2027-10-03'), ['가을 콩이', '단풍잎', '호박']);
+      expect(offered('2027-01-03'), ['눈사람', '코코아', '손모아장갑']);
+    });
+
+    test('know what the season is for', () {
+      final ideas = _ideas(
+        plans: {
+          '2027-04-04': _own('벚꽃 구경'),
+          '2027-05-09': _own('한강 피크닉'),
+          '2027-10-23': _own('내장산 단풍'),
+          '2027-07-31': _own('속초 바다'),
+        },
+      );
+      expect(_on(ideas, '2027-04-04'), ['벚꽃: 벚꽃 구경']);
+      expect(_on(ideas, '2027-05-09'), ['소풍 바구니: 한강 피크닉']);
+      expect(_on(ideas, '2027-10-23'), ['단풍잎: 내장산 단풍']);
+      expect(_on(ideas, '2027-07-31'), ['조개: 속초 바다']);
+      expect(_on(ideas, '2027-09-15'), ['송편: 추석']);
     });
   });
 

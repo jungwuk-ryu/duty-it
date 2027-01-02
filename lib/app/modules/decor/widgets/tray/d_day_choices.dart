@@ -120,7 +120,7 @@ class DDayItems extends StatelessWidget {
     final pose = decor.poseOn(dDay.date);
     final leadsOn = decor.offersOwnItems;
     final items = [
-      for (final pack in DecorPack.values)
+      for (final pack in DecorPack.on(dDay.date))
         if (pack != DecorPack.own || leadsOn) ...decor.decor.itemsIn(pack),
     ];
     final at = chosen == null ? -1 : items.indexOf(chosen);
