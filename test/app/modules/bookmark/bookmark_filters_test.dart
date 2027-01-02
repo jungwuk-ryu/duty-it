@@ -1,6 +1,7 @@
 import 'package:duty_it/app/api_client.dart';
 import 'package:duty_it/app/core/enums/event_type.dart';
 import 'package:duty_it/app/core/enums/job_employment_type.dart';
+import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/core/enums/work_region.dart';
 import 'package:duty_it/app/core/models/company.dart';
 import 'package:duty_it/app/core/models/cursor_page_info.dart';
@@ -15,6 +16,7 @@ import 'package:duty_it/app/core/theme/app_theme.dart';
 import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/bookmark/views/bookmark_view.dart';
+import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/main/controllers/main_view_controller.dart';
 import 'package:duty_it/app/modules/notifications/models/app_notification.dart';
@@ -27,6 +29,7 @@ import 'package:duty_it/app/services/location/nearby_origin.dart';
 import 'package:duty_it/app/services/search_filter/models/search_filter.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
 import 'package:duty_it/app/widgets/filter_switch.dart';
+import 'package:duty_it/app/widgets/sort_menu.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -253,6 +256,34 @@ void main() {
         hasFilter ? tester.getRect(button).left - 8 : 374,
         reason: tab.name,
       );
+    }
+  });
+
+  testWidgets('the order is beside the tabs, and conditions below them', (
+    tester,
+  ) async {
+    double bottom(Finder finder) => tester.getRect(finder).bottom;
+    final tabs = find.byType(HomeTabButton);
+    final order = find.byType(SortMenu<JobSortingType>);
+    await show(tester, BookmarkContentTab.job);
+    final tabLine = tester.getCenter(tabs.first).dy;
+    expect(tester.getCenter(order).dy, closeTo(tabLine, .5));
+    // Nothing else stands between them and the list.
+    expect(tester.getRect(findText('별빛병원')).top - bottom(order), lessThan(32));
+
+    jobs.updateFilter(const JobFilter(workRegions: {WorkRegion.seoul}));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(order).dy, closeTo(tabLine, .5));
+    expect(tester.getRect(find.byType(Chip)).top, greaterThan(tabLine));
+
+    for (final (tab, name) in const [
+      (BookmarkContentTab.volunteer, '봉사 찾기'),
+      (BookmarkContentTab.company, '병원 찾기'),
+    ]) {
+      await show(tester, tab);
+      final more = find.widgetWithText(TextButton, '찾기').first;
+      expect(tester.getCenter(more).dy, closeTo(tabLine, .5));
+      expect(find.bySemanticsLabel(name, skipOffstage: false), findsWidgets);
     }
   });
 

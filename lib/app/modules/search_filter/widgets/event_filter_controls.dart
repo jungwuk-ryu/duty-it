@@ -21,6 +21,23 @@ class EventFilterControls extends StatelessWidget {
   final ValueChanged<EventSortingType> onSort;
 
   @override
+  Widget build(BuildContext context) => EventFilterLine(
+    sort: SortMenu(
+      selected: sort,
+      options: EventSortingType.values,
+      onSelected: onSort,
+    ),
+  );
+}
+
+/// What a list of events is kept to, with [sort] where its order is not told
+/// elsewhere.
+class EventFilterLine extends StatelessWidget {
+  const EventFilterLine({super.key, this.sort});
+
+  final Widget? sort;
+
+  @override
   Widget build(BuildContext context) => Obx(() {
     final service = Get.find<SearchFilterService>();
     final filter = service.filter;
@@ -37,11 +54,7 @@ class EventFilterControls extends StatelessWidget {
           onChanged: service.updateFilter,
         ),
       ],
-      sort: SortMenu(
-        selected: sort,
-        options: EventSortingType.values,
-        onSelected: onSort,
-      ),
+      sort: sort,
     );
   });
 }

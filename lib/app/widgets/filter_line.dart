@@ -5,18 +5,19 @@ import 'package:flutter/material.dart';
 /// What a list is kept to and its order, on one line. Filters there is no room
 /// for run on under its edge; large text has them wrap instead.
 class FilterLine extends StatelessWidget {
-  const FilterLine({super.key, required this.filters, required this.sort});
+  const FilterLine({super.key, required this.filters, this.sort});
 
   final List<Widget> filters;
-  final Widget sort;
+  final Widget? sort;
 
   static const _gap = 8.0;
   static const _fade = 20.0;
 
   @override
   Widget build(BuildContext context) {
+    if (filters.isEmpty && sort == null) return const SizedBox.shrink();
     if (MediaQuery.textScalerOf(context).scale(14) > 18) {
-      return AdaptiveFilterRow(children: [...filters, sort]);
+      return AdaptiveFilterRow(children: [...filters, ?sort]);
     }
     final canvas = context.colors.canvas;
     return Row(
@@ -47,7 +48,7 @@ class FilterLine extends StatelessWidget {
             ],
           ),
         ),
-        sort,
+        ?sort,
       ],
     );
   }

@@ -1,17 +1,18 @@
 import 'package:duty_it/app/core/constants/app_colors.dart';
+import 'package:duty_it/app/core/enums/event_sorting_type.dart';
 import 'package:duty_it/app/core/enums/job_sorting_type.dart';
 import 'package:duty_it/app/modules/bookmark/controllers/bookmark_view_controller.dart';
 import 'package:duty_it/app/modules/home/widgets/home_tab_button.dart';
 import 'package:duty_it/app/modules/home/widgets/search_bar.dart';
 import 'package:duty_it/app/modules/job/widgets/list/job_condition_words.dart';
-import 'package:duty_it/app/modules/job/widgets/list/job_filter_controls.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_condition_words.dart';
 import 'package:duty_it/app/modules/search_filter/widgets/event_filter_controls.dart';
 import 'package:duty_it/app/services/job_filter/job_filter_service.dart';
 import 'package:duty_it/app/services/search_filter/search_filter_service.dart';
-import 'package:duty_it/app/widgets/category_tag.dart';
+import 'package:duty_it/app/widgets/filter_condition_chips.dart';
+import 'package:duty_it/app/widgets/filter_line.dart';
 import 'package:duty_it/app/widgets/search_row_button.dart';
-import 'package:duty_it/gen/assets.gen.dart';
+import 'package:duty_it/app/widgets/sort_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,6 +21,28 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
 
   SearchFilterService get _eventFilters => Get.find<SearchFilterService>();
   JobFilterService get _jobFilters => Get.find<JobFilterService>();
+
+  /// The order of what is kept, or the way to find more of it.
+  Widget _besideTabs() => switch (controller.selectedTab) {
+    BookmarkContentTab.event => SortMenu(
+      selected: controller.eventSortingType,
+      options: EventSortingType.values,
+      onSelected: (type) => controller.eventSortingType = type,
+    ),
+    BookmarkContentTab.job => SortMenu(
+      selected: controller.jobSortingType,
+      options: JobSortingType.withoutLocation,
+      onSelected: (type) => controller.jobSortingType = type,
+    ),
+    BookmarkContentTab.company => _FindMore(
+      label: '병원 찾기',
+      onTap: controller.openCompanySearch,
+    ),
+    BookmarkContentTab.volunteer => _FindMore(
+      label: '봉사 찾기',
+      onTap: controller.openVolunteerFeed,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -57,85 +80,51 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Obx(
-                  () => HomeTabButton(
-                    isSelected: controller.isEventTab,
-                    onTap: () =>
-                        controller.selectedTab = BookmarkContentTab.event,
-                    title: '행사',
+          const SizedBox(height: 10),
+          Obx(() {
+            final tabs = Row(
+              spacing: 6,
+              children: [
+                for (final (tab, title) in const [
+                  (BookmarkContentTab.event, '행사'),
+                  (BookmarkContentTab.volunteer, '봉사'),
+                  (BookmarkContentTab.job, '채용'),
+                  (BookmarkContentTab.company, '병원'),
+                ])
+                  Expanded(
+                    child: HomeTabButton(
+                      isSelected: controller.selectedTab == tab,
+                      onTap: () => controller.selectedTab = tab,
+                      title: title,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Obx(
-                  () => HomeTabButton(
-                    isSelected: controller.isVolunteerTab,
-                    onTap: () =>
-                        controller.selectedTab = BookmarkContentTab.volunteer,
-                    title: '봉사',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Obx(
-                  () => HomeTabButton(
-                    isSelected: controller.isJobTab,
-                    onTap: () =>
-                        controller.selectedTab = BookmarkContentTab.job,
-                    title: '채용',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Obx(
-                  () => HomeTabButton(
-                    isSelected: controller.isCompanyTab,
-                    onTap: () =>
-                        controller.selectedTab = BookmarkContentTab.company,
-                    title: '병원',
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
+              ],
+            );
+            // Large text leaves no room for both on one line.
+            if (MediaQuery.textScalerOf(context).scale(14) > 18) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [tabs, _besideTabs()],
+              );
+            }
+            return Row(
+              spacing: 4,
+              children: [
+                Expanded(child: tabs),
+                _besideTabs(),
+              ],
+            );
+          }),
           Obx(
             () => switch (controller.selectedTab) {
-              BookmarkContentTab.event => EventFilterControls(
-                sort: controller.eventSortingType,
-                onSort: (type) => controller.eventSortingType = type,
+              BookmarkContentTab.event => const EventFilterLine(),
+              BookmarkContentTab.job => FilterLine(
+                filters: FilterConditionChips.each(
+                  JobConditionWords.conditions(_jobFilters.filter),
+                  onChanged: _jobFilters.updateFilter,
+                ),
               ),
-              BookmarkContentTab.job => JobFilterControls(
-                filter: _jobFilters.filter,
-                onChanged: _jobFilters.updateFilter,
-                offersShifts: false,
-                conditions: JobConditionWords.conditions(_jobFilters.filter),
-                sort: controller.jobSortingType,
-                sorts: JobSortingType.withoutLocation,
-                onSort: (type) => controller.jobSortingType = type,
-              ),
-              // These lead to finding more.
-              BookmarkContentTab.company => _FindMoreRow(
-                summary: controller.companies.isEmpty
-                    ? '관심 있는 병원을 모아보세요'
-                    : '북마크한 병원 ${controller.companies.length}곳',
-                action: '병원 찾기',
-                onTap: controller.openCompanySearch,
-              ),
-              BookmarkContentTab.volunteer => _FindMoreRow(
-                summary: controller.volunteerPrograms.isEmpty
-                    ? '관심 있는 봉사를 모아보세요'
-                    : '북마크한 봉사 ${controller.volunteerPrograms.length}개',
-                action: '봉사 찾기',
-                onTap: controller.openVolunteerFeed,
-              ),
+              _ => const SizedBox.shrink(),
             },
           ),
         ],
@@ -144,40 +133,24 @@ class BookmarkHeader extends GetView<BookmarkViewController> {
   }
 }
 
-/// How many are kept, and a way to find more.
-class _FindMoreRow extends StatelessWidget {
-  const _FindMoreRow({
-    required this.summary,
-    required this.action,
-    required this.onTap,
-  });
+class _FindMore extends StatelessWidget {
+  const _FindMore({required this.label, required this.onTap});
 
-  final String summary;
-  final String action;
+  final String label;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            summary,
-            style: TextStyle(
-              color: context.colors.secondaryText,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        CategoryTag(
-          compact: true,
-          name: action,
-          isSelected: false,
-          imageAsset: Assets.icons.search.path,
-          onTap: onTap,
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: onTap,
+    icon: const Icon(Icons.search_rounded, size: 17),
+    label: Text('찾기', semanticsLabel: label),
+    style: TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      foregroundColor: context.colors.icon,
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      shape: const StadiumBorder(),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
 }

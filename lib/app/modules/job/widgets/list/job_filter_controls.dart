@@ -3,7 +3,6 @@ import 'package:duty_it/app/core/utils/job_work_hours.dart';
 import 'package:duty_it/app/services/job_filter/models/job_filter.dart';
 import 'package:duty_it/app/widgets/adaptive_filter_row.dart';
 import 'package:duty_it/app/widgets/filter_condition_chips.dart';
-import 'package:duty_it/app/widgets/filter_line.dart';
 import 'package:duty_it/app/widgets/filter_switch.dart';
 import 'package:duty_it/app/widgets/job_roster_cell.dart';
 import 'package:duty_it/app/widgets/sort_menu.dart';
@@ -20,7 +19,6 @@ class JobFilterControls extends StatelessWidget {
     required this.sort,
     required this.sorts,
     required this.onSort,
-    this.offersShifts = true,
   });
 
   final JobFilter filter;
@@ -32,40 +30,28 @@ class JobFilterControls extends StatelessWidget {
   final List<JobSortingType> sorts;
   final ValueChanged<JobSortingType> onSort;
 
-  /// Whether the shifts can be left out here.
-  final bool offersShifts;
-
   @override
-  Widget build(BuildContext context) {
-    final menu = SortMenu(selected: sort, options: sorts, onSelected: onSort);
-    if (!offersShifts) {
-      return FilterLine(
-        filters: FilterConditionChips.each(conditions, onChanged: onChanged),
-        sort: menu,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AdaptiveFilterRow(
-          children: [
-            for (final shift in ShiftTime.values)
-              FilterSwitch(
-                label: shift.label,
-                spoken: '${shift.label} 근무 공고',
-                isOn: filter.allowsShift(shift),
-                leading: JobShiftBox(
-                  shift: shift,
-                  isFilled: filter.allowsShift(shift),
-                  size: 20,
-                ),
-                onTap: () => onChanged(filter.togglingShift(shift)),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AdaptiveFilterRow(
+        children: [
+          for (final shift in ShiftTime.values)
+            FilterSwitch(
+              label: shift.label,
+              spoken: '${shift.label} 근무 공고',
+              isOn: filter.allowsShift(shift),
+              leading: JobShiftBox(
+                shift: shift,
+                isFilled: filter.allowsShift(shift),
+                size: 20,
               ),
-            menu,
-          ],
-        ),
-        FilterConditionChips(conditions: conditions, onChanged: onChanged),
-      ],
-    );
-  }
+              onTap: () => onChanged(filter.togglingShift(shift)),
+            ),
+          SortMenu(selected: sort, options: sorts, onSelected: onSort),
+        ],
+      ),
+      FilterConditionChips(conditions: conditions, onChanged: onChanged),
+    ],
+  );
 }
